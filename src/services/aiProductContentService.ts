@@ -898,7 +898,23 @@ Required JSON keys:
 ${ayurvedicPromptInstruction}
 - health_benefits: Array<{ claim, evidence_level: "traditional_use"|"nutritional"|"preliminary_study"|"human_study"|"insufficient_evidence", reference_ids: string[], review_status: "pending_review" }> — provide 6 numbered-style titled wellness points formatted as "Title: Description" (e.g., "Rich in antioxidants: ...", "Supports immunity: ...", "Digestive health: ...", "Heart health: ...", "Skin and hair health: ...", "Traditional Ayurvedic use: ..."), tailored to the product with responsible non-miraculous wording.
 - nutritional_benefits (string[] — MINIMUM 3 distinct points)
-- nutritional_information (multi-line string structured with: an intro note about drying/processing/recipe, a header line "Nutrient\\tNutritional contribution", tab-separated nutrient rows such as Carbohydrates, Dietary fibre, Vitamin C, Polyphenols, Calcium, Iron, Potassium with concise product-specific contributions, a blank line, and a closing "Important: ..." note)
+- nutritional_information (multi-line string formatted strictly as an FSSAI Nutritional Facts table:
+  Line 1: "Nutritional Facts"
+  Line 2: "Serving Size: <e.g. 60g or 30g> | Serving per pack: Approx <number>"
+  Line 3: "Nutrient\\tper 100 g\\tper serving\\t%RDA (per serve)"
+  Followed by the exact 11 tab-separated nutrient rows with realistic product-specific values:
+  "Energy (kcal)\\t<val>\\t<val>\\t-"
+  "Total Fat (g)\\t<val>\\t<val>\\t<rda>"
+  "  Saturated fat (g)\\t<val>\\t<val>\\t<rda>"
+  "  Trans Fat (g) #NMT\\t<0.1\\t<val>\\t-"
+  "Cholesterol (mg)\\t<1.0\\t<val>\\t-"
+  "Sodium (mg)\\t<val>\\t<val>\\t<rda>"
+  "Total Carbohydrates (g)\\t<val>\\t<val>\\t<rda>"
+  "  Dietary fiber (g)\\t<val>\\t<val>\\t<rda>"
+  "  Total sugar (g)\\t<val>\\t<val>\\t<rda>"
+  "    Added Sugar (g)\\t<val>\\t<val>\\t<rda>"
+  "Protein (g)\\t<val>\\t<val>\\t<rda>"
+  Blank line, then: "*The % of RDA (Recommended Dietary Allowance) calculated on the basis of 2000 Kcal energy requirement for an average adult.")
 - safety_precautions_text (multi-line string structured with: heading "Important", followed by bullet lines "- Topic: Explanation" covering Diabetes, Excessive consumption, Blood-thinning medicines, Blood sugar medication, Dental health or Allergies, and Pregnancy and breastfeeding, ending with "These precautions are particularly relevant to concentrated extracts and supplements, not necessarily occasional food consumption")
 - safety_precautions (string[] — array of the non-empty lines from safety_precautions_text)
 - references: Array<{ id, source_type, title, author_or_body, section_or_citation, url, verification_note }>

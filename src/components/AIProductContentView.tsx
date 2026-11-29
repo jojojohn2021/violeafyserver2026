@@ -33,7 +33,9 @@ import {
   buildStructuredNutritionalInformation,
   buildStructuredSafetyPrecautionsText,
   formatSafetyPrecautionsArrayToText,
+  parseNutritionalFactsTable,
   safetyPrecautionsTextToLines,
+  serializeNutritionalFactsTable,
 } from '../utils/healthNutritionTemplates';
 import type {
   AIAyurvedaApplicability,
@@ -2838,75 +2840,222 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
                       </div>
                     </div>
 
-                    {/* 2. Nutritional Information (Dedicated Multi-Line Box) */}
-                    <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-2">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <label className="block text-xs font-black text-slate-900 uppercase tracking-wide">
-                            Nutritional Information
-                          </label>
-                          <p className="text-[11px] text-slate-500">
-                            Intro note, tab-separated <code>Nutrient</code> &amp;{' '}
-                            <code>Nutritional contribution</code> rows, and closing{' '}
-                            <code>Important:</code> note (exported to{' '}
-                            <code>products.nutritionalInformation</code>).
-                          </p>
-                        </div>
-                      </div>
-                      <textarea
-                        rows={11}
-                        value={
-                          editedPayload.nutritional_information ??
-                          buildStructuredNutritionalInformation(
-                            editedPayload.english_product_name ||
-                              draftDetail?.draft.source_product_name ||
-                              'Product'
-                          )
-                        }
-                        onChange={(e) =>
-                          setEditedPayload({
-                            ...editedPayload,
-                            nutritional_information: e.target.value,
-                          })
-                        }
-                        placeholder={
-                          'The exact nutritional composition depends on the drying method, sugar coating and recipe.\nNutrient\tNutritional contribution\nCarbohydrates\tNaturally present sugars and added sugar\nDietary fibre\tSupports digestive health\nVitamin C\tMay be present, but reduced by processing\nPolyphenols\tAntioxidant compounds\nCalcium\tSmall amounts\nIron\tSmall amounts\nPotassium\tNaturally present\n\nImportant: ...'
-                        }
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-mono leading-relaxed resize-y"
-                      />
+                    {/* 2. Nutritional Information (FSSAI Nutritional Facts Table — exported to products.nutritionalInformation) */}
+                    {(() => {
+                      const prodNameForNutr =
+                        editedPayload.english_product_name ||
+                        draftDetail?.draft.source_product_name ||
+                        'Product';
+                      const nutrTable = parseNutritionalFactsTable(
+                        editedPayload.nutritional_information,
+                        prodNameForNutr
+                      );
+                      const updateNutrTable = (nextTable: typeof nutrTable) => {
+                        setEditedPayload({
+                          ...editedPayload,
+                          nutritional_information: serializeNutritionalFactsTable(nextTable),
+                        });
+                      };
 
-                      <div className="pt-2">
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="block text-[11px] font-bold text-slate-600">
-                            Nutritional Benefits Summary Tags (Comma-separated, min 3 points)
-                          </label>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                              (editedPayload.nutritional_benefits?.length || 0) >= 3
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-amber-100 text-amber-800'
-                            }`}
-                          >
-                            {editedPayload.nutritional_benefits?.length || 0} / min 3
-                          </span>
+                      return (
+                        <div className="p-4 rounded-2xl border border-rose-200/80 bg-white space-y-3 shadow-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <label className="block text-xs font-black text-rose-900 uppercase tracking-wide">
+                                Nutritional Information (Nutritional Facts Table)
+                              </label>
+                              <p className="text-[11px] text-slate-500">
+                                FSSAI standard table with <code>Serving Size</code>,{' '}
+                                <code>per 100 g</code>, <code>per serving</code>, and{' '}
+                                <code>%RDA (per serve)</code> — exported to{' '}
+                                <code>products.nutritionalInformation</code>.
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditedPayload({
+                                  ...editedPayload,
+                                  nutritional_information:
+                                    buildStructuredNutritionalInformation(prodNameForNutr),
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-900 text-[11px] font-bold cursor-pointer"
+                            >
+                              Reset Nutritional Facts
+                            </button>
+                          </div>
+
+                          {/* Styled FSSAI Nutritional Facts Card */}
+                          <div className="rounded-xl border-2 border-rose-800/70 overflow-hidden bg-white">
+                            <div className="py-2 px-4 text-center border-b border-rose-800/50 bg-rose-50/40">
+                              <span className="text-base font-black text-rose-900 tracking-tight">
+                                Nutritional Facts
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-4 py-2 border-b border-rose-800/50 bg-white text-xs">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-rose-950 whitespace-nowrap">
+                                  Serving Size:
+                                </span>
+                                <input
+                                  type="text"
+                                  value={nutrTable.servingSize}
+                                  onChange={(e) =>
+                                    updateNutrTable({
+                                      ...nutrTable,
+                                      servingSize: e.target.value,
+                                    })
+                                  }
+                                  className="w-28 px-2 py-1 rounded border border-slate-200 text-xs font-semibold text-slate-900"
+                                />
+                              </div>
+                              <div className="flex items-center gap-2 sm:justify-end">
+                                <span className="font-bold text-rose-950 whitespace-nowrap">
+                                  Serving per pack:
+                                </span>
+                                <input
+                                  type="text"
+                                  value={nutrTable.servingPerPack}
+                                  onChange={(e) =>
+                                    updateNutrTable({
+                                      ...nutrTable,
+                                      servingPerPack: e.target.value,
+                                    })
+                                  }
+                                  className="w-36 px-2 py-1 rounded border border-slate-200 text-xs font-semibold text-slate-900"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-xs border-collapse">
+                                <thead>
+                                  <tr className="border-b border-rose-800/50 bg-rose-50/20 text-rose-950">
+                                    <th className="py-2 px-3 text-left font-bold border-r border-rose-800/30 w-[42%]">
+                                      Nutrient
+                                    </th>
+                                    <th className="py-2 px-2 text-center font-bold border-r border-rose-800/30 w-[19%]">
+                                      per 100 g
+                                    </th>
+                                    <th className="py-2 px-2 text-center font-bold border-r border-rose-800/30 w-[19%]">
+                                      per serving
+                                    </th>
+                                    <th className="py-2 px-2 text-center font-bold w-[20%]">
+                                      %RDA (per serve)
+                                    </th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100">
+                                  {nutrTable.rows.map((row, rowIdx) => (
+                                    <tr key={rowIdx} className="hover:bg-rose-50/20">
+                                      <td
+                                        className={`py-1.5 px-3 border-r border-rose-800/30 text-slate-800 font-medium ${
+                                          row.indent === 2
+                                            ? 'pl-9 text-slate-600'
+                                            : row.indent === 1
+                                            ? 'pl-6 text-slate-700'
+                                            : 'font-semibold'
+                                        }`}
+                                      >
+                                        {row.nutrient}
+                                      </td>
+                                      <td className="py-1 px-2 border-r border-rose-800/30 text-center">
+                                        <input
+                                          type="text"
+                                          value={row.per100g}
+                                          onChange={(e) => {
+                                            const nextRows = nutrTable.rows.map((r, i) =>
+                                              i === rowIdx ? { ...r, per100g: e.target.value } : r
+                                            );
+                                            updateNutrTable({ ...nutrTable, rows: nextRows });
+                                          }}
+                                          className="w-full text-center px-1.5 py-1 rounded border border-transparent hover:border-slate-200 focus:border-rose-400 focus:outline-none text-xs font-mono text-slate-900"
+                                        />
+                                      </td>
+                                      <td className="py-1 px-2 border-r border-rose-800/30 text-center">
+                                        <input
+                                          type="text"
+                                          value={row.perServing}
+                                          onChange={(e) => {
+                                            const nextRows = nutrTable.rows.map((r, i) =>
+                                              i === rowIdx
+                                                ? { ...r, perServing: e.target.value }
+                                                : r
+                                            );
+                                            updateNutrTable({ ...nutrTable, rows: nextRows });
+                                          }}
+                                          className="w-full text-center px-1.5 py-1 rounded border border-transparent hover:border-slate-200 focus:border-rose-400 focus:outline-none text-xs font-mono text-slate-900"
+                                        />
+                                      </td>
+                                      <td className="py-1 px-2 text-center">
+                                        <input
+                                          type="text"
+                                          value={row.rdaPerServe}
+                                          onChange={(e) => {
+                                            const nextRows = nutrTable.rows.map((r, i) =>
+                                              i === rowIdx
+                                                ? { ...r, rdaPerServe: e.target.value }
+                                                : r
+                                            );
+                                            updateNutrTable({ ...nutrTable, rows: nextRows });
+                                          }}
+                                          className="w-full text-center px-1.5 py-1 rounded border border-transparent hover:border-slate-200 focus:border-rose-400 focus:outline-none text-xs font-mono text-slate-900"
+                                        />
+                                      </td>
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+
+                            <div className="px-3 py-2 border-t border-rose-800/50 bg-rose-50/20">
+                              <input
+                                type="text"
+                                value={nutrTable.footnote}
+                                onChange={(e) =>
+                                  updateNutrTable({ ...nutrTable, footnote: e.target.value })
+                                }
+                                className="w-full bg-transparent text-[11px] font-semibold text-rose-950 focus:outline-none"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="pt-1">
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="block text-[11px] font-bold text-slate-600">
+                                Nutritional Benefits Summary Tags (Comma-separated, min 3 points)
+                              </label>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  (editedPayload.nutritional_benefits?.length || 0) >= 3
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-amber-100 text-amber-800'
+                                }`}
+                              >
+                                {editedPayload.nutritional_benefits?.length || 0} / min 3
+                              </span>
+                            </div>
+                            <textarea
+                              rows={2}
+                              placeholder="Point 1, Point 2, Point 3"
+                              value={(editedPayload.nutritional_benefits || []).join(', ')}
+                              onChange={(e) =>
+                                setEditedPayload({
+                                  ...editedPayload,
+                                  nutritional_benefits: e.target.value
+                                    .split(/[,\n]+/)
+                                    .map((s) => s.trim())
+                                    .filter(Boolean),
+                                })
+                              }
+                              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs resize-y"
+                            />
+                          </div>
                         </div>
-                        <textarea
-                          rows={2}
-                          placeholder="Point 1, Point 2, Point 3"
-                          value={(editedPayload.nutritional_benefits || []).join(', ')}
-                          onChange={(e) =>
-                            setEditedPayload({
-                              ...editedPayload,
-                              nutritional_benefits: e.target.value
-                                .split(/[,\n]+/)
-                                .map((s) => s.trim())
-                                .filter(Boolean),
-                            })
-                          }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs resize-y"
-                        />
-                      </div>
-                    </div>
+                      );
+                    })()}
 
                     {/* 3. Safety Precautions (Dedicated Multi-Line Box) */}
                     <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/30 space-y-2">

@@ -20,6 +20,9 @@ import {
   Clock,
   Send,
   MessageSquare,
+  Eye,
+  Printer,
+  MapPin,
 } from 'lucide-react';
 import { useCRM } from '../store';
 import {
@@ -42,12 +45,24 @@ export interface SalesOrderRecord {
   products: any[];
   totalValue: number;
   paymentStatus: string;
+  paymentMethod?: string;
   deliveryStatus: string;
   fulfilmentStatus: string;
   brandAssignments?: any[];
   createdAt: string;
   lastUpdated?: string;
   salesChannel?: string;
+  salesPlatform?: string;
+  invoiceId?: string;
+  subtotal?: number;
+  deliveryFee?: number;
+  totalGstAmount?: number;
+  totalTaxableValue?: number;
+  courierAgency?: string;
+  pickupDate?: string;
+  shippingAddress?: any;
+  customerAddress?: any;
+  notes?: string;
 }
 
 // Pending-assignment statuses: NOT_STARTED (incl. PENDING / blank) and PROCESSING
@@ -95,8 +110,9 @@ export const isRowAssignOwnerDisabled = (
 };
 
 export const BrandOwnerAssignmentView: React.FC = () => {
-  const { products: globalProducts } = useCRM();
+  const { products: globalProducts, customers: globalCustomers, customerDeliveryAddresses } = useCRM();
   const [orders, setOrders] = useState<SalesOrderRecord[]>([]);
+  const [viewOrder, setViewOrder] = useState<SalesOrderRecord | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [brandOwnersList, setBrandOwnersList] = useState<BrandOwner[]>([]);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error' | 'warning'; text: string } | null>(null);
@@ -192,21 +208,33 @@ export const BrandOwnerAssignmentView: React.FC = () => {
       setSummaryMetrics({ total, assigned, pending, restricted: 0 });
 
       let filtered: SalesOrderRecord[] = eligibleOrders.map((o: any) => ({
+        ...o,
         id: String(o.id || o.orderNumber),
         orderNumber: String(o.orderNumber || o.id),
         customerId: String(o.customerId || ''),
         customerName: String(o.customerName || 'Customer'),
-        customerMobile: o.customerMobile || o.mobile || '',
-        customerEmail: o.customerEmail || o.email || '',
+        customerMobile: o.customerMobile || o.shippingAddress?.mobileNumber || o.mobile || '',
+        customerEmail: o.customerEmail || o.shippingAddress?.email || o.email || '',
         products: Array.isArray(o.products) ? o.products : [],
-        totalValue: Number(o.totalValue || o.total || 0),
+        totalValue: Number(o.totalValue || o.customerGrandTotalPayable || o.total || 0),
         paymentStatus: String(o.paymentStatus || 'PAID'),
+        paymentMethod: o.paymentMethod || '',
         deliveryStatus: String(o.deliveryStatus || 'NOT_STARTED'),
         fulfilmentStatus: String(o.fulfilmentStatus || o.fulfillmentStatus || 'ASSIGNED'),
         brandAssignments: Array.isArray(o.brandAssignments) ? o.brandAssignments : [],
         createdAt: o.createdAt || new Date().toISOString(),
         lastUpdated: o.lastUpdated || o.updatedAt || '',
-        salesChannel: o.salesChannel || '',
+        salesChannel: o.salesChannel || o.salesPlatform || '',
+        salesPlatform: o.salesPlatform || '',
+        invoiceId: o.invoiceId || '',
+        subtotal: o.subtotal !== undefined ? Number(o.subtotal) : undefined,
+        deliveryFee: o.deliveryFee !== undefined ? Number(o.deliveryFee) : undefined,
+        totalGstAmount: o.totalGstAmount !== undefined ? Number(o.totalGstAmount) : undefined,
+        totalTaxableValue: o.totalTaxableValue !== undefined ? Number(o.totalTaxableValue) : undefined,
+        courierAgency: o.courierAgency || '',
+        pickupDate: o.pickupDate || '',
+        shippingAddress: o.shippingAddress || o.customerAddress || null,
+        customerAddress: o.customerAddress || null,
       }));
 
       // Apply search query
@@ -683,6 +711,269 @@ export const BrandOwnerAssignmentView: React.FC = () => {
   const assignedCount = summaryMetrics.assigned;
   const pendingCount = summaryMetrics.pending;
 
+  // Resolve full delivery address, contact phone, email, and brand owners for an order
+  const resolveOrderDeliveryDetails = (order: SalesOrderRecord) => {
+    const normalizePhone = (v: any) => {
+      const d = String(v || '').replace(/\D/g, '');
+      return d.length >= 10 ? d.slice(-10) : d;
+    };
+
+    const ship = order.shippingAddress || order.customerAddress || {};
+    const orderPhoneNorm = normalizePhone(ship.mobileNumber || order.customerMobile || (order as any).customerPhone);
+    const orderEmailNorm = String(ship.email || order.customerEmail || '').trim().toLowerCase();
+    const orderCustId = String(order.customerId || '').trim();
+
+    const matchedCustomer = (globalCustomers || []).find((c: any) => {
+      if (!c) return false;
+      const cId = String(c.id || c.customerId || '').trim();
+      const cAuthUid = String(c.authUid || '').trim();
+      const cPhone = normalizePhone(c.mobileNumber || c.phone || c.mobileNumberpluscode);
+      const cEmail = String(c.email || '').trim().toLowerCase();
+      return (
+        (orderCustId && (cId === orderCustId || (cAuthUid && cAuthUid === orderCustId))) ||
+        (orderPhoneNorm && cPhone && orderPhoneNorm === cPhone) ||
+        (orderEmailNorm && cEmail && orderEmailNorm === cEmail)
+      );
+    });
+
+    const matchedAddress: any = (customerDeliveryAddresses || []).find((a: any) => {
+      if (!a) return false;
+      const aCustId = String(a.customerId || a.userId || '').trim();
+      const aPhone = normalizePhone(a.mobileNumber || a.phone);
+      return (
+        (orderCustId && aCustId === orderCustId) ||
+        (matchedCustomer?.id && aCustId === matchedCustomer.id) ||
+        (orderPhoneNorm && aPhone && orderPhoneNorm === aPhone)
+      );
+    });
+
+    const recipientName = String(
+      ship.name || order.customerName || matchedAddress?.name || matchedCustomer?.name || 'Customer'
+    ).trim();
+
+    const contactPhone = String(
+      ship.mobileNumber ||
+        order.customerMobile ||
+        (order as any).customerPhone ||
+        (order as any).mobile ||
+        matchedAddress?.mobileNumber ||
+        matchedCustomer?.mobileNumber ||
+        matchedCustomer?.phone ||
+        'N/A'
+    ).trim();
+
+    const contactEmail = String(
+      ship.email || order.customerEmail || matchedAddress?.email || matchedCustomer?.email || 'N/A'
+    ).trim();
+
+    const addressLine = String(
+      ship.addressLine ||
+        ship.address ||
+        ship.street ||
+        matchedAddress?.addressLine ||
+        matchedAddress?.address ||
+        matchedCustomer?.address ||
+        ''
+    ).trim();
+
+    const city = String(ship.city || matchedAddress?.city || '').trim();
+    const district = String(
+      ship.district || (order as any).customerDistrict || matchedAddress?.district || matchedCustomer?.district || ''
+    ).trim();
+    const state = String(
+      ship.state ||
+        (order as any).customerState ||
+        (order as any).shippingState ||
+        (order as any).state ||
+        matchedAddress?.state ||
+        matchedCustomer?.state ||
+        ''
+    ).trim();
+    const pincode = String(
+      ship.pincode || (order as any).pincode || matchedAddress?.pincode || matchedCustomer?.pincode || ''
+    ).trim();
+
+    const formattedAddressParts = [
+      addressLine,
+      [city, district].filter((v, idx, arr) => v && arr.indexOf(v) === idx).join(', '),
+      [state, pincode ? `PIN: ${pincode}` : ''].filter(Boolean).join(' - '),
+    ].filter(Boolean);
+
+    const fullDeliveryAddress =
+      formattedAddressParts.length > 0 ? formattedAddressParts.join(', ') : 'Address not available';
+
+    const assignedOwners = Array.from(
+      new Set(
+        (order.brandAssignments || [])
+          .map((b: any) => b.brandOwnerName)
+          .filter((name: string) => name && name !== '-- Select Brand Owner --')
+      )
+    );
+
+    return {
+      recipientName,
+      contactPhone,
+      contactEmail,
+      addressLine,
+      city,
+      district,
+      state,
+      pincode,
+      fullDeliveryAddress,
+      assignedOwners,
+    };
+  };
+
+  const escapeHtml = (val: any): string =>
+    String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const handlePrintOrderDetails = (order: SalesOrderRecord) => {
+    const details = resolveOrderDeliveryDetails(order);
+    const items = Array.isArray(order.products) ? order.products : [];
+    const orderDate = order.createdAt ? new Date(order.createdAt).toLocaleString() : 'N/A';
+
+    const itemsRowsHtml = items
+      .map((item: any, idx: number) => {
+        const itemName = item.productName || item.name || 'Product';
+        const qty = Number(item.quantity || item.qty || 1);
+        const unitPrice = Number(item.unitPrice ?? item.price ?? 0);
+        const lineTotal = Number(item.gstInclusiveAmount ?? item.total ?? unitPrice * qty);
+        const packInfo = [item.packingSize, item.unit].filter(Boolean).join(' ');
+        const matchedAssignment = (order.brandAssignments || []).find(
+          (a: any) => a.productId === item.productId || a.orderItemId === (item.id || item.orderItemId || `item_${idx}`)
+        );
+        const ownerLabel =
+          matchedAssignment?.brandOwnerName || item.brandOwner || details.assignedOwners.join(', ') || 'Unassigned';
+
+        return `
+          <tr>
+            <td style="padding:8px 10px;border:1px solid #cbd5e1;text-align:center;">${idx + 1}</td>
+            <td style="padding:8px 10px;border:1px solid #cbd5e1;">
+              <div style="font-weight:700;color:#0f172a;">${escapeHtml(itemName)}</div>
+              ${packInfo ? `<div style="font-size:11px;color:#475569;">Pack: ${escapeHtml(packInfo)}</div>` : ''}
+              ${item.brand ? `<div style="font-size:11px;color:#475569;">Brand: ${escapeHtml(item.brand)}</div>` : ''}
+            </td>
+            <td style="padding:8px 10px;border:1px solid #cbd5e1;">${escapeHtml(ownerLabel)}</td>
+            <td style="padding:8px 10px;border:1px solid #cbd5e1;text-align:center;font-weight:700;">${qty}</td>
+            <td style="padding:8px 10px;border:1px solid #cbd5e1;text-align:right;">&#8377;${unitPrice.toFixed(2)}</td>
+            <td style="padding:8px 10px;border:1px solid #cbd5e1;text-align:right;font-weight:700;">&#8377;${lineTotal.toFixed(2)}</td>
+          </tr>
+        `;
+      })
+      .join('');
+
+    const html = `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Order ${escapeHtml(order.orderNumber || order.id)} - Delivery &amp; Brand Owner Sheet</title>
+  <style>
+    @page { size: A4; margin: 14mm; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #0f172a; margin: 0; padding: 16px; font-size: 13px; line-height: 1.45; }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #166534; padding-bottom: 12px; margin-bottom: 16px; }
+    .title { font-size: 20px; font-weight: 800; color: #14532d; margin: 0; }
+    .subtitle { font-size: 12px; color: #475569; margin-top: 3px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .card { border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 14px; background: #f8fafc; }
+    .card-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #166534; margin: 0 0 8px 0; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .row { margin: 4px 0; }
+    .label { font-weight: 700; color: #334155; }
+    .phone-highlight { font-size: 15px; font-weight: 800; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    th { background: #f0fdf4; color: #14532d; border: 1px solid #cbd5e1; padding: 8px 10px; font-size: 11px; text-transform: uppercase; text-align: left; }
+    .totals { margin-top: 14px; display: flex; justify-content: flex-end; }
+    .totals-box { width: 280px; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; background: #f8fafc; }
+    .totals-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .totals-grand { border-top: 2px solid #166534; margin-top: 6px; padding-top: 6px; font-size: 15px; font-weight: 800; color: #14532d; }
+    .footer { margin-top: 20px; font-size: 11px; color: #64748b; text-align: center; border-top: 1px dashed #cbd5e1; padding-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">LeafyMart — Order &amp; Delivery Slip</h1>
+      <div class="subtitle">Brand Owner Assignment &amp; Fulfilment Details</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:16px;font-weight:800;font-family:monospace;">${escapeHtml(order.orderNumber || order.id)}</div>
+      <div style="font-size:12px;color:#475569;">Date: ${escapeHtml(orderDate)}</div>
+      ${order.invoiceId ? `<div style="font-size:11px;color:#475569;">Invoice: ${escapeHtml(order.invoiceId)}</div>` : ''}
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <div class="card-title">Delivery Address &amp; Contact Phone</div>
+      <div class="row"><span class="label">Recipient Name:</span> <strong>${escapeHtml(details.recipientName)}</strong></div>
+      <div class="row"><span class="label">Contact Phone No:</span> <span class="phone-highlight">${escapeHtml(details.contactPhone)}</span></div>
+      <div class="row"><span class="label">Email:</span> ${escapeHtml(details.contactEmail)}</div>
+      <div class="row" style="margin-top:8px;"><span class="label">Delivery Address:</span><br/>${escapeHtml(details.addressLine || details.fullDeliveryAddress)}</div>
+      ${details.city || details.district ? `<div class="row"><span class="label">City / District:</span> ${escapeHtml([details.city, details.district].filter(Boolean).join(', '))}</div>` : ''}
+      ${details.state || details.pincode ? `<div class="row"><span class="label">State / PIN:</span> ${escapeHtml([details.state, details.pincode ? `PIN: ${details.pincode}` : ''].filter(Boolean).join(' - '))}</div>` : ''}
+    </div>
+
+    <div class="card">
+      <div class="card-title">Order &amp; Brand Owner Summary</div>
+      <div class="row"><span class="label">Sales Order #:</span> <span style="font-family:monospace;">${escapeHtml(order.orderNumber || order.id)}</span></div>
+      <div class="row"><span class="label">Delivery Status:</span> ${escapeHtml(order.deliveryStatus || 'Pending')}</div>
+      <div class="row"><span class="label">Payment Status:</span> ${escapeHtml(order.paymentStatus || 'N/A')}${order.paymentMethod ? ` (${escapeHtml(order.paymentMethod)})` : ''}</div>
+      <div class="row"><span class="label">Assigned Brand Owner(s):</span> <strong>${escapeHtml(details.assignedOwners.length > 0 ? details.assignedOwners.join(', ') : 'Unassigned')}</strong></div>
+      ${order.salesPlatform || order.salesChannel ? `<div class="row"><span class="label">Sales Channel:</span> ${escapeHtml(order.salesPlatform || order.salesChannel)}</div>` : ''}
+      ${order.courierAgency ? `<div class="row"><span class="label">Courier Agency:</span> ${escapeHtml(order.courierAgency)}</div>` : ''}
+      ${order.pickupDate ? `<div class="row"><span class="label">Pickup Date:</span> ${escapeHtml(order.pickupDate)}</div>` : ''}
+    </div>
+  </div>
+
+  <div style="font-size:12px;font-weight:800;text-transform:uppercase;color:#166534;margin-bottom:4px;">Order Items (${items.length})</div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:36px;text-align:center;">#</th>
+        <th>Product Details</th>
+        <th>Brand Owner</th>
+        <th style="width:55px;text-align:center;">Qty</th>
+        <th style="width:95px;text-align:right;">Unit Price</th>
+        <th style="width:105px;text-align:right;">Line Total</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${itemsRowsHtml || '<tr><td colspan="6" style="padding:12px;text-align:center;color:#64748b;border:1px solid #cbd5e1;">No items listed</td></tr>'}
+    </tbody>
+  </table>
+
+  <div class="totals">
+    <div class="totals-box">
+      ${order.subtotal !== undefined ? `<div class="totals-row"><span>Subtotal</span><span>&#8377;${Number(order.subtotal).toFixed(2)}</span></div>` : ''}
+      ${order.totalTaxableValue !== undefined ? `<div class="totals-row"><span>Taxable Value</span><span>&#8377;${Number(order.totalTaxableValue).toFixed(2)}</span></div>` : ''}
+      ${order.totalGstAmount !== undefined ? `<div class="totals-row"><span>Total GST</span><span>&#8377;${Number(order.totalGstAmount).toFixed(2)}</span></div>` : ''}
+      ${order.deliveryFee !== undefined ? `<div class="totals-row"><span>Delivery Fee</span><span>&#8377;${Number(order.deliveryFee).toFixed(2)}</span></div>` : ''}
+      <div class="totals-row totals-grand"><span>Grand Total</span><span>&#8377;${Number(order.totalValue || 0).toFixed(2)}</span></div>
+    </div>
+  </div>
+
+  <div class="footer">Printed from LeafyMart Brand Owner Assignment Module • ${escapeHtml(new Date().toLocaleString())}</div>
+  <script>
+    window.onload = function() {
+      window.focus();
+      window.print();
+    };
+  </script>
+</body>
+</html>`;
+
+    const printWin = window.open('', '_blank', 'width=900,height=750');
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+    }
+  };
+
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100">
       {/* Top Banner & Header - Project Fresh Green & Lime Theme */}
@@ -917,7 +1208,6 @@ export const BrandOwnerAssignmentView: React.FC = () => {
                 <th className="py-4 px-4">Customer Name</th>
                 <th className="py-4 px-4">Mobile No</th>
                 <th className="py-4 px-4">Delivery Status</th>
-                <th className="py-4 px-4">Brand Owner</th>
                 <th className="py-4 px-4 text-right">Actions</th>
               </tr>
             </thead>
@@ -1012,38 +1302,49 @@ export const BrandOwnerAssignmentView: React.FC = () => {
                         )}
                       </td>
 
-                      {/* 6. Brand Owner (Same grid color, no background box) */}
-                      <td className="py-3 px-4 text-xs font-normal text-slate-800 dark:text-slate-200">
-                        {assignedOwners.length > 0 ? (
-                          assignedOwners.join(', ')
-                        ) : assignmentStatus === 'RESTRICTED' ? (
-                          <span className="text-rose-600 dark:text-rose-400 font-normal">Locked</span>
-                        ) : (
-                          <span className="text-slate-500 font-normal">Unassigned</span>
-                        )}
-                      </td>
-
-                      {/* 7. Actions */}
+                      {/* 6. Actions */}
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <button
-                          onClick={() => openAssignmentModal(order)}
-                          disabled={isButtonDisabled}
-                          title={
-                            isRestricted
-                              ? "Data validation restricted: Orders with deliveryStatus COMPLETED or RETURNED cannot be assigned."
-                              : isAssigned
-                              ? "Brand owner assignment already saved for this order."
-                              : "Assign Brand Owner for items"
-                          }
-                          className={`px-3 py-1.5 rounded-xl text-xs font-normal transition-all duration-200 inline-flex items-center space-x-1.5 shadow-xs ${
-                            isButtonDisabled
-                              ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600 dark:border-slate-700'
-                              : 'bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-95 cursor-pointer'
-                          }`}
-                        >
-                          <Building2 className="w-3.5 h-3.5" />
-                          <span>{isRestricted ? 'Restricted' : 'Assign Owner'}</span>
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => openAssignmentModal(order)}
+                            disabled={isButtonDisabled}
+                            title={
+                              isRestricted
+                                ? "Data validation restricted: Orders with deliveryStatus COMPLETED or RETURNED cannot be assigned."
+                                : isAssigned
+                                ? "Brand owner assignment already saved for this order."
+                                : "Assign Brand Owner for items"
+                            }
+                            className={`px-3 py-1.5 rounded-xl text-xs font-normal transition-all duration-200 inline-flex items-center space-x-1.5 shadow-xs ${
+                              isButtonDisabled
+                                ? 'bg-slate-100 text-slate-400 border border-slate-200 cursor-not-allowed dark:bg-slate-800 dark:text-slate-600 dark:border-slate-700'
+                                : 'bg-green-600 hover:bg-green-700 text-white shadow-green-600/20 active:scale-95 cursor-pointer'
+                            }`}
+                          >
+                            <Building2 className="w-3.5 h-3.5" />
+                            <span>{isRestricted ? 'Restricted' : 'Assign Owner'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => setViewOrder(order)}
+                            title="View full order, delivery address, and contact details"
+                            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 inline-flex items-center space-x-1 transition-all cursor-pointer active:scale-95"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handlePrintOrderDetails(order)}
+                            title="Print full order details including delivery address and contact phone number"
+                            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 dark:text-indigo-200 dark:border-indigo-800 inline-flex items-center space-x-1 transition-all cursor-pointer active:scale-95"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1275,6 +1576,222 @@ export const BrandOwnerAssignmentView: React.FC = () => {
                     <span>Save Brand Owner Assignment</span>
                   </button>
                 )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* View Full Order & Delivery Details Modal */}
+      {viewOrder && (() => {
+        const details = resolveOrderDeliveryDetails(viewOrder);
+        const items = Array.isArray(viewOrder.products) ? viewOrder.products : [];
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-green-200 dark:border-slate-700 shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+              {/* Header */}
+              <div className="px-6 py-4 bg-gradient-to-r from-emerald-800 via-green-900 to-emerald-950 text-white flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-bold flex items-center gap-2">
+                    <Package className="w-5 h-5 text-emerald-300" />
+                    <span>Order Details — {viewOrder.orderNumber || viewOrder.id}</span>
+                  </h2>
+                  <p className="text-xs text-green-100/80 mt-0.5">
+                    Placed on {viewOrder.createdAt ? new Date(viewOrder.createdAt).toLocaleString() : 'N/A'}
+                    {viewOrder.invoiceId ? ` • Invoice: ${viewOrder.invoiceId}` : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewOrder(null)}
+                  className="p-2 rounded-lg hover:bg-white/15 text-white transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-6 overflow-y-auto space-y-5 text-sm">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Delivery Address & Contact Phone Card */}
+                  <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40 dark:bg-slate-800/70 dark:border-slate-700 space-y-2">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5 border-b border-emerald-200/70 dark:border-slate-700 pb-1.5">
+                      <MapPin className="w-4 h-4" />
+                      <span>Delivery Address &amp; Contact Info</span>
+                    </h3>
+                    <div className="text-xs space-y-1.5">
+                      <div>
+                        <span className="font-bold text-slate-600 dark:text-slate-400">Customer Name: </span>
+                        <span className="font-bold text-slate-900 dark:text-white">{details.recipientName}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                        <span className="font-bold text-slate-600 dark:text-slate-400">Contact Phone: </span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white text-sm">
+                          {details.contactPhone}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                        <span className="font-bold text-slate-600 dark:text-slate-400">Email: </span>
+                        <span className="text-slate-800 dark:text-slate-200">{details.contactEmail}</span>
+                      </div>
+                      <div className="pt-1.5 border-t border-emerald-200/50 dark:border-slate-700">
+                        <div className="font-bold text-slate-600 dark:text-slate-400 mb-0.5">Delivery Address:</div>
+                        <div className="text-slate-900 dark:text-slate-100 whitespace-pre-line">
+                          {details.addressLine || details.fullDeliveryAddress}
+                        </div>
+                        {(details.city || details.district) && (
+                          <div className="text-slate-700 dark:text-slate-300 mt-0.5">
+                            <span className="font-semibold">City / District:</span>{' '}
+                            {[details.city, details.district].filter(Boolean).join(', ')}
+                          </div>
+                        )}
+                        {(details.state || details.pincode) && (
+                          <div className="text-slate-700 dark:text-slate-300 mt-0.5">
+                            <span className="font-semibold">State / PIN:</span>{' '}
+                            {[details.state, details.pincode ? `PIN: ${details.pincode}` : '']
+                              .filter(Boolean)
+                              .join(' - ')}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Order & Brand Owner Summary Card */}
+                  <div className="p-4 rounded-xl border border-slate-200 bg-slate-50/70 dark:bg-slate-800/70 dark:border-slate-700 space-y-2">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1.5 border-b border-slate-200 dark:border-slate-700 pb-1.5">
+                      <Building2 className="w-4 h-4 text-emerald-700" />
+                      <span>Order &amp; Brand Owner Summary</span>
+                    </h3>
+                    <div className="text-xs space-y-1.5">
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Delivery Status:</span>
+                        <span className="font-bold text-slate-900 dark:text-white">{viewOrder.deliveryStatus || 'Pending'}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Payment Status:</span>
+                        <span className="font-bold text-slate-900 dark:text-white">
+                          {viewOrder.paymentStatus || 'N/A'}
+                          {viewOrder.paymentMethod ? ` (${viewOrder.paymentMethod})` : ''}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-slate-500">Assigned Brand Owner(s):</span>
+                        <span className="font-bold text-emerald-800 dark:text-emerald-300 text-right">
+                          {details.assignedOwners.length > 0 ? details.assignedOwners.join(', ') : 'Unassigned'}
+                        </span>
+                      </div>
+                      {(viewOrder.salesPlatform || viewOrder.salesChannel) && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Sales Channel:</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            {viewOrder.salesPlatform || viewOrder.salesChannel}
+                          </span>
+                        </div>
+                      )}
+                      {viewOrder.courierAgency && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Courier Agency:</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">{viewOrder.courierAgency}</span>
+                        </div>
+                      )}
+                      {viewOrder.pickupDate && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Pickup Date:</span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">{viewOrder.pickupDate}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between pt-2 border-t border-slate-200 dark:border-slate-700 text-sm">
+                        <span className="font-bold text-slate-700 dark:text-slate-200">Grand Total:</span>
+                        <span className="font-black text-emerald-700 dark:text-emerald-400">
+                          ₹{Number(viewOrder.totalValue || 0).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Items Table */}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+                  <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                    Ordered Items ({items.length})
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-50/70 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-700 text-slate-500 uppercase text-[11px]">
+                          <th className="py-2.5 px-3">#</th>
+                          <th className="py-2.5 px-3">Product</th>
+                          <th className="py-2.5 px-3">Brand Owner</th>
+                          <th className="py-2.5 px-3 text-center">Qty</th>
+                          <th className="py-2.5 px-3 text-right">Unit Price</th>
+                          <th className="py-2.5 px-3 text-right">Line Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {items.map((item: any, idx: number) => {
+                          const qty = Number(item.quantity || item.qty || 1);
+                          const unitPrice = Number(item.unitPrice ?? item.price ?? 0);
+                          const lineTotal = Number(item.gstInclusiveAmount ?? item.total ?? unitPrice * qty);
+                          const matchedAssignment = (viewOrder.brandAssignments || []).find(
+                            (a: any) =>
+                              a.productId === item.productId ||
+                              a.orderItemId === (item.id || item.orderItemId || `item_${idx}`)
+                          );
+                          const ownerLabel =
+                            matchedAssignment?.brandOwnerName ||
+                            item.brandOwner ||
+                            details.assignedOwners.join(', ') ||
+                            'Unassigned';
+
+                          return (
+                            <tr key={idx} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                              <td className="py-2.5 px-3 text-slate-500">{idx + 1}</td>
+                              <td className="py-2.5 px-3">
+                                <div className="font-bold text-slate-900 dark:text-white">
+                                  {item.productName || item.name || 'Product'}
+                                </div>
+                                {(item.packingSize || item.brand) && (
+                                  <div className="text-[11px] text-slate-500">
+                                    {[item.packingSize, item.unit, item.brand].filter(Boolean).join(' • ')}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 font-medium text-slate-700 dark:text-slate-300">{ownerLabel}</td>
+                              <td className="py-2.5 px-3 text-center font-bold">{qty}</td>
+                              <td className="py-2.5 px-3 text-right font-mono">₹{unitPrice.toFixed(2)}</td>
+                              <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 dark:text-white">
+                                ₹{lineTotal.toFixed(2)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => handlePrintOrderDetails(viewOrder)}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Full Details</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewOrder(null)}
+                  className="px-4 py-2 bg-white text-slate-700 border border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold cursor-pointer"
+                >
+                  Close
+                </button>
               </div>
             </div>
           </div>

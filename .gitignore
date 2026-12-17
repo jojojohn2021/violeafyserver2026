@@ -10,3 +10,7 @@ firebase-applet-config.json
 serviceAccountKey.json
 .tmp.driveupload/
 .firebase/
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars

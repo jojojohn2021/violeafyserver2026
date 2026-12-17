@@ -1,0 +1,15 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+serviceAccountKey.json
+firebase-applet-config.json
+functions-whatsapp
+flutter
+flutter_client
+infra
+docs
+tests
+.firebase
+*.log

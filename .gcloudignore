@@ -1,0 +1,17 @@
+.git
+.gitignore
+node_modules/
+.env
+.env.*
+!.env.example
+serviceAccountKey.json
+firebase-applet-config.json
+functions-whatsapp/
+flutter/
+flutter_client/
+infra/
+docs/
+tests/
+.firebase/
+*.log
+!dist/

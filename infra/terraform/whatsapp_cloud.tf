@@ -54,18 +54,12 @@ data "google_secret_manager_secret" "whatsapp_webhook_verify_token" {
   secret_id = "WHATSAPP_WEBHOOK_VERIFY_TOKEN"
 }
 
-resource "google_secret_manager_secret" "whatsapp_access_token" {
+data "google_secret_manager_secret" "whatsapp_access_token" {
   secret_id = "WHATSAPP_ACCESS_TOKEN"
-  replication {
-    auto {}
-  }
 }
 
-resource "google_secret_manager_secret" "whatsapp_suppression_hmac_key" {
+data "google_secret_manager_secret" "whatsapp_suppression_hmac_key" {
   secret_id = "WHATSAPP_SUPPRESSION_HMAC_KEY"
-  replication {
-    auto {}
-  }
 }
 
 # ==============================================================================
@@ -170,9 +164,10 @@ resource "google_cloud_scheduler_job" "whatsapp_worker_tick" {
 
   http_target {
     http_method = "POST"
-    uri         = "https://violeafy-whatsapp-worker-${var.region}.a.run.app/internal/whatsapp/scheduler/tick"
+    uri         = "https://violeafy-whatsapp-worker-347630935812.asia-south1.run.app/internal/whatsapp/scheduler/tick"
     oidc_token {
       service_account_email = google_service_account.invoker_sa.email
+      audience              = "https://violeafy-whatsapp-worker-347630935812.asia-south1.run.app"
     }
   }
 }

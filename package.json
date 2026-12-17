@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "tsx watch server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && esbuild src/cloud/workerServer.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/workerServer.cjs && esbuild src/cloud/webhookServer.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/webhookServer.cjs && esbuild src/cloud/eventsServer.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/eventsServer.cjs",
     "start": "node dist/server.cjs",
     "preview": "vite preview",
     "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true }); fs.rmSync('server.js', { force: true });\"",

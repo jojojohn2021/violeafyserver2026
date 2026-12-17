@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useCRM, DEFAULT_BRAND_CONFIG } from '../store';
 import { BrandConfig } from '../types';
 import { 
-  Settings, Image as ImageIcon, Sliders, X, Sparkles, RefreshCw, Layout, Eye, Palette, Upload
+  Settings, Image as ImageIcon, Sliders, X, Sparkles, RefreshCw, Layout, Eye, Palette, Upload, MessageSquare, CheckCircle2, Loader2
 } from 'lucide-react';
 import FruitsFlowersLogo from './FruitsFlowersLogo';
 import { uploadFileToStorage } from '../utils/storageUpload';
+import { db, storage } from '../firebase';
+import { apiFetch } from '../utils/apiFetch';
+import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
 
 const BRAND_PRESETS = [
   {
@@ -45,6 +48,88 @@ export default function BrandCustomizer() {
   const [customUrlInput, setCustomUrlInput] = useState(brandConfig.imageType === 'custom_url' ? brandConfig.imageUrl : '');
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [customWallpapers, setCustomWallpapers] = useState<Array<{ id: string; name: string; url: string; description: string }>>([]);
+  const [whatsappLeadAddImage, setWhatsappLeadAddImage] = useState<string>('');
+  const [whatsappImageLoading, setWhatsappImageLoading] = useState<boolean>(false);
+  const [whatsappImageUploading, setWhatsappImageUploading] = useState<boolean>(false);
+  const [whatsappImageNotice, setWhatsappImageNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadGlobalWhatsappImage = async () => {
+      setWhatsappImageLoading(true);
+      try {
+        const res = await apiFetch('/api/whatsapp/lead-image');
+        if (res.ok) {
+          const data = await res.json();
+          if (active && data?.success) {
+            setWhatsappLeadAddImage(String(data.whatsappTemplateleadaddImage || ''));
+          }
+        }
+      } catch (err) {
+        console.warn('[BrandCustomizer] Failed to load whatsappTemplateleadaddImage via backend projection:', err);
+      } finally {
+        if (active) setWhatsappImageLoading(false);
+      }
+    };
+    loadGlobalWhatsappImage();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleUploadWhatsappLeadImage = async (file: File | null) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setWhatsappImageNotice({ type: 'error', text: 'Please select a valid image file (JPEG, PNG, WebP, or GIF).' });
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setWhatsappImageNotice({ type: 'error', text: 'Image must be 10 MB or smaller.' });
+      return;
+    }
+    if (!storage || !db) {
+      setWhatsappImageNotice({ type: 'error', text: 'Firebase Storage / Firestore is not initialized.' });
+      return;
+    }
+
+    setWhatsappImageUploading(true);
+    setWhatsappImageNotice(null);
+    try {
+      const safeName = (file.name || 'whatsapp_lead_image.jpg').replace(/[^a-zA-Z0-9._-]/g, '_');
+      const targetPath = `whatsapp/lead_add/${Date.now()}_${safeName}`;
+      const fileRef = storageRef(storage, targetPath);
+      await uploadBytes(fileRef, file, {
+        contentType: file.type || 'image/jpeg',
+        cacheControl: 'public, max-age=31536000',
+      });
+      const downloadUrl = await getDownloadURL(fileRef);
+
+      const saveRes = await apiFetch('/api/whatsapp/lead-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ whatsappTemplateleadaddImage: downloadUrl }),
+      });
+      if (!saveRes.ok) {
+        const errData = await saveRes.json().catch(() => ({}));
+        throw new Error(errData.error || 'Failed to update global.whatsappTemplateleadaddImage');
+      }
+
+      setWhatsappLeadAddImage(downloadUrl);
+      setWhatsappImageNotice({
+        type: 'success',
+        text: 'Image uploaded to Firebase Storage and saved to global.whatsappTemplateleadaddImage.',
+      });
+      triggerSaveNotification();
+    } catch (err: any) {
+      console.error('[BrandCustomizer] WhatsApp image upload failed:', err);
+      setWhatsappImageNotice({
+        type: 'error',
+        text: err?.message || 'Failed to upload WhatsApp image to Firebase Storage.',
+      });
+    } finally {
+      setWhatsappImageUploading(false);
+    }
+  };
 
   const allWallpapers = [...BRAND_PRESETS, ...customWallpapers];
 
@@ -201,6 +286,100 @@ export default function BrandCustomizer() {
                 className="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-indigo-500"
               />
               <p className="text-[9px] text-slate-500 leading-normal">Adjust overlay opacity to make text legible against high-intensity brand images.</p>
+            </div>
+          </div>
+
+          {/* WhatsApp Image Upload -> Firebase Storage & global.whatsappTemplateleadaddImage */}
+          <div className="space-y-4 bg-slate-950 p-5 rounded-2xl border border-slate-850 text-left" id="whatsapp-image-upload-section">
+            <h4 className="text-xs font-black uppercase text-emerald-500 tracking-wider font-mono flex items-center gap-2">
+              <MessageSquare className="w-4 h-4" />
+              WhatsApp Image Upload
+            </h4>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Upload the WhatsApp lead template header image to Firebase Storage. The public storage URL is automatically updated in Firestore table{' '}
+              <code className="font-mono text-emerald-500">global</code> field{' '}
+              <code className="font-mono text-emerald-500">whatsappTemplateleadaddImage</code>.
+            </p>
+
+            {whatsappImageNotice && (
+              <div
+                className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
+                  whatsappImageNotice.type === 'success'
+                    ? 'bg-emerald-950/40 border border-emerald-500/40 text-emerald-300'
+                    : 'bg-rose-950/40 border border-rose-500/40 text-rose-300'
+                }`}
+              >
+                {whatsappImageNotice.type === 'success' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <X className="w-4 h-4 shrink-0" />
+                )}
+                <span>{whatsappImageNotice.text}</span>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+              <div className="w-24 h-24 rounded-xl border border-slate-700 bg-slate-900 overflow-hidden flex items-center justify-center shrink-0">
+                {whatsappImageLoading ? (
+                  <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
+                ) : whatsappLeadAddImage ? (
+                  <img
+                    src={whatsappLeadAddImage}
+                    alt="WhatsApp Template Lead Image"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <ImageIcon className="w-6 h-6 text-slate-500" />
+                )}
+              </div>
+
+              <div className="flex-1 w-full space-y-2.5">
+                <label
+                  htmlFor="whatsapp-lead-image-file-input"
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+                    whatsappImageUploading
+                      ? 'bg-slate-700 text-slate-300 cursor-wait'
+                      : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                  }`}
+                >
+                  {whatsappImageUploading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Uploading to Firebase Storage...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4" />
+                      <span>{whatsappLeadAddImage ? 'Update / Upload New Image' : 'Upload WhatsApp Image'}</span>
+                    </>
+                  )}
+                </label>
+                <input
+                  id="whatsapp-lead-image-file-input"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  disabled={whatsappImageUploading}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    handleUploadWhatsappLeadImage(file);
+                    e.target.value = '';
+                  }}
+                  className="hidden"
+                />
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    Stored Firebase URL (global.whatsappTemplateleadaddImage)
+                  </label>
+                  <input
+                    type="text"
+                    readOnly
+                    value={whatsappLeadAddImage}
+                    placeholder="No WhatsApp image uploaded yet"
+                    className="w-full p-2 bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-mono text-slate-300 focus:outline-none"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>

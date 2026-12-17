@@ -122,6 +122,7 @@ export default function PerformanceTrackingView() {
   const [editStockIn, setEditStockIn] = useState<number>(0);
   const [editStockOut, setEditStockOut] = useState<number>(0);
   const [editPreorderActive, setEditPreorderActive] = useState<boolean>(false);
+  const [editProductActive, setEditProductActive] = useState<boolean>(true);
   const [editCulinaryDetails, setEditCulinaryDetails] = useState<boolean>(false);
   const [editAmazonWeblink, setEditAmazonWeblink] = useState<string>('');
   const [editCategory, setEditCategory] = useState<string>('');
@@ -226,6 +227,7 @@ export default function PerformanceTrackingView() {
   const [prodStockIn, setProdStockIn] = useState<number>(0);
   const [prodStockOut, setProdStockOut] = useState<number>(0);
   const [prodPreorderActive, setProdPreorderActive] = useState<boolean>(false);
+  const [prodProductActive, setProdProductActive] = useState<boolean>(true);
   const [prodCulinaryDetails, setProdCulinaryDetails] = useState<boolean>(false);
   const [prodAmazonWeblink, setProdAmazonWeblink] = useState('');
   const [prodCategory, setProdCategory] = useState('');
@@ -1163,6 +1165,7 @@ export default function PerformanceTrackingView() {
       stockIn: editStockIn,
       stockOut: editStockOut,
       preorderactive: editPreorderActive,
+      ProductActive: editProductActive,
       culinarydetails: editCulinaryDetails,
       stock: Math.max(0, editStockIn - editStockOut),
       amazonWeblink: editAmazonWeblink,
@@ -1219,6 +1222,7 @@ export default function PerformanceTrackingView() {
     setEditStockIn(p.stockIn ?? p.stock ?? 0);
     setEditStockOut(p.stockOut ?? getProductVolume(p) ?? 0);
     setEditPreorderActive(p.preorderactive === true);
+    setEditProductActive(p.ProductActive !== undefined ? Boolean(p.ProductActive) : true);
     setEditCulinaryDetails(p.culinarydetails === true);
     setEditAmazonWeblink(p.amazonWeblink || '');
     const initialEditCats = Array.isArray(p.categories) && p.categories.length > 0
@@ -1322,6 +1326,7 @@ export default function PerformanceTrackingView() {
       fd.append('stockIn', String(prodStockIn));
       fd.append('stockOut', String(prodStockOut));
       fd.append('preorderactive', String(prodPreorderActive));
+      fd.append('ProductActive', String(prodProductActive));
       fd.append('culinarydetails', String(prodCulinaryDetails));
       fd.append('amazonWeblink', prodAmazonWeblink);
       fd.append('category', prodCategories[0] || prodCategory || '');
@@ -1378,6 +1383,7 @@ export default function PerformanceTrackingView() {
             stockIn: prodStockIn,
             stockOut: prodStockOut,
             preorderactive: prodPreorderActive,
+            ProductActive: prodProductActive,
             culinarydetails: prodCulinaryDetails,
             amazonSales: Math.round(prodOnlinePrice * 40),
             flipkartSales: Math.round(prodOnlinePrice * 30),
@@ -1432,6 +1438,7 @@ export default function PerformanceTrackingView() {
             stockIn: prodStockIn,
             stockOut: prodStockOut,
             preorderactive: prodPreorderActive,
+            ProductActive: prodProductActive,
             culinarydetails: prodCulinaryDetails,
             amazonSales: Math.round(prodOnlinePrice * 40),
             flipkartSales: Math.round(prodOnlinePrice * 30),
@@ -1484,6 +1491,7 @@ export default function PerformanceTrackingView() {
             stockIn: prodStockIn,
             stockOut: prodStockOut,
             preorderactive: prodPreorderActive,
+            ProductActive: prodProductActive,
             culinarydetails: prodCulinaryDetails,
             amazonSales: Math.round(prodOnlinePrice * 40),
             flipkartSales: Math.round(prodOnlinePrice * 30),
@@ -1535,6 +1543,7 @@ export default function PerformanceTrackingView() {
         stockIn: prodStockIn,
         stockOut: prodStockOut,
         preorderactive: prodPreorderActive,
+        ProductActive: prodProductActive,
         culinarydetails: prodCulinaryDetails,
         amazonSales: Math.round(prodOnlinePrice * 40),
         flipkartSales: Math.round(prodOnlinePrice * 30),
@@ -1617,6 +1626,7 @@ export default function PerformanceTrackingView() {
     setProdStockIn(0);
     setProdStockOut(0);
     setProdPreorderActive(false);
+    setProdProductActive(true);
     setProdCulinaryDetails(false);
     setProdAmazonWeblink('');
     setProdCategory('');
@@ -2559,7 +2569,7 @@ export default function PerformanceTrackingView() {
                           setCatSearchQuery('');
                         }
                       }}
-                      className="w-full text-xs p-2.5 pr-14 bg-white border border-gray-300 text-slate-900 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className="w-full text-xs p-2.5 pr-14 bg-white border border-gray-300 !text-black rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
                     />
                     <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                       {catSearchQuery && (
@@ -2588,7 +2598,7 @@ export default function PerformanceTrackingView() {
                   </div>
 
                   {isCatDropdownOpen && (
-                    <div className="absolute z-50 left-0 right-0 mt-1.5 bg-white border border-gray-300 rounded-xl max-h-48 overflow-y-auto shadow-lg divide-y divide-gray-200 animate-fadeIn scrollbar-thin">
+                    <div className="add-cat-dropdown absolute z-50 left-0 right-0 mt-1.5 bg-white border border-gray-300 rounded-xl max-h-48 overflow-y-auto shadow-lg divide-y divide-gray-200 animate-fadeIn scrollbar-thin">
                       {catSearchQuery.trim() && !dynamicCategories.some(c => c.toLowerCase() === catSearchQuery.trim().toLowerCase()) && (
                         <button
                           type="button"
@@ -2628,8 +2638,8 @@ export default function PerformanceTrackingView() {
                                 setProdCategories(updated);
                                 setProdCategory(updated[0] || '');
                               }}
-                              className={`w-full text-left px-3 py-2 text-[11px] hover:bg-gray-100 transition flex items-center justify-between cursor-pointer ${
-                                isSelected ? 'text-sky-700 font-semibold bg-sky-50' : 'text-slate-700 hover:text-slate-900'
+                              className={`w-full text-left px-3 py-2 text-[11px] hover:bg-gray-100 transition flex items-center justify-between cursor-pointer !text-black ${
+                                isSelected ? 'font-semibold bg-sky-50' : ''
                               }`}
                             >
                               <span>{cat}</span>
@@ -2662,7 +2672,7 @@ export default function PerformanceTrackingView() {
                         setIsBrandDropdownOpen(true);
                         setBrandSearchQuery(prodBrand);
                       }}
-                      className="w-full text-xs p-2.5 pr-14 bg-white border border-gray-300 text-slate-900 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className="w-full text-xs p-2.5 pr-14 bg-white border border-gray-300 !text-black rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
                       required
                     />
                     <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -2752,7 +2762,7 @@ export default function PerformanceTrackingView() {
                         setIsOwnerDropdownOpen(true);
                         setOwnerSearchQuery(prodBrandOwner);
                       }}
-                      className="w-full text-xs p-2.5 pr-14 bg-white border border-gray-300 text-slate-900 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                      className="w-full text-xs p-2.5 pr-14 bg-white border border-gray-300 !text-black rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
                       required
                     />
                     <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -2847,6 +2857,19 @@ export default function PerformanceTrackingView() {
                       className="w-4 h-4 accent-amber-600 cursor-pointer"
                     />
                     <span className="font-semibold text-slate-800">{prodPreorderActive ? 'Yes (Pre-order enabled)' : 'No'}</span>
+                  </label>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-emerald-700 mb-1.5 uppercase tracking-wider">ProductActive:</label>
+                  <label className="flex items-center gap-2.5 w-full text-xs p-2.5 bg-white border border-gray-300 rounded-lg cursor-pointer select-none">
+                    <input
+                      id="add-product-active-checkbox"
+                      type="checkbox"
+                      checked={prodProductActive}
+                      onChange={e => setProdProductActive(e.target.checked)}
+                      className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                    />
+                    <span className="font-semibold text-slate-800">{prodProductActive ? 'True (Active)' : 'False (Inactive)'}</span>
                   </label>
                 </div>
               </div>
@@ -3975,7 +3998,7 @@ export default function PerformanceTrackingView() {
                   </div>
                   <button 
                     onClick={() => setEditingProductId(null)}
-                    className="text-slate-400 hover:text-white hover:bg-slate-800 p-1.5 rounded-lg transition-colors cursor-pointer"
+                    className="!text-black hover:bg-slate-200 p-1.5 rounded-lg transition-colors cursor-pointer"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -4172,7 +4195,7 @@ export default function PerformanceTrackingView() {
                                 setEditCatSearchQuery('');
                               }
                             }}
-                            className="w-full text-xs p-2.5 pr-14 bg-[#141418] border border-slate-800 text-slate-202 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                            className="w-full text-xs p-2.5 pr-14 bg-white border border-slate-300 !text-black rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
                           />
                           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
                             {editCatSearchQuery && (
@@ -4201,7 +4224,7 @@ export default function PerformanceTrackingView() {
                         </div>
 
                         {isEditCatDropdownOpen && (
-                          <div className="absolute z-50 left-0 right-0 mt-1.5 bg-[#0d0d10] border border-slate-850 rounded-xl max-h-48 overflow-y-auto shadow-2xl divide-y divide-slate-850 animate-fadeIn scrollbar-thin">
+                          <div className="edit-cat-dropdown absolute z-50 left-0 right-0 mt-1.5 bg-white border border-slate-300 rounded-xl max-h-48 overflow-y-auto shadow-2xl divide-y divide-slate-200 animate-fadeIn scrollbar-thin">
                             {editCatSearchQuery.trim() && !dynamicCategories.some(c => c.toLowerCase() === editCatSearchQuery.trim().toLowerCase()) && (
                               <button
                                 type="button"
@@ -4214,14 +4237,14 @@ export default function PerformanceTrackingView() {
                                   }
                                   setEditCatSearchQuery('');
                                 }}
-                                className="w-full text-left px-3 py-2 text-[11px] text-indigo-400 font-semibold hover:bg-indigo-950/40 transition flex items-center gap-1.5 cursor-pointer"
+                                className="w-full text-left px-3 py-2 text-[11px] !text-black font-semibold hover:bg-slate-100 transition flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Add custom category "{editCatSearchQuery.trim()}"</span>
                               </button>
                             )}
                             {filteredEditCategories.length === 0 ? (
-                              <div className="px-3 py-2 text-[11px] text-slate-500 italic">
+                              <div className="px-3 py-2 text-[11px] !text-black italic">
                                 No matching categories. Type & press Enter to add custom category.
                               </div>
                             ) : (
@@ -4241,13 +4264,13 @@ export default function PerformanceTrackingView() {
                                       setEditCategories(updated);
                                       setEditCategory(updated[0] || '');
                                     }}
-                                    className={`w-full text-left px-3 py-2 text-[11px] hover:bg-slate-900 transition flex items-center justify-between cursor-pointer ${
-                                      isSelected ? 'text-sky-300 font-semibold bg-sky-950/30' : 'text-slate-300 hover:text-white'
+                                    className={`w-full text-left px-3 py-2 text-[11px] !text-black hover:bg-slate-100 transition flex items-center justify-between cursor-pointer ${
+                                      isSelected ? 'font-semibold bg-sky-50' : 'bg-white'
                                     }`}
                                   >
-                                    <span>{cat}</span>
+                                    <span className="!text-black">{cat}</span>
                                     {isSelected && (
-                                      <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                                      <Check className="w-3.5 h-3.5 text-sky-600 shrink-0" />
                                     )}
                                   </button>
                                 );
@@ -4275,7 +4298,7 @@ export default function PerformanceTrackingView() {
                               setIsEditBrandDropdownOpen(true);
                               setEditBrandSearchQuery(editBrand);
                             }}
-                            className="w-full text-xs p-2.5 pr-14 bg-[#141418] border border-slate-800 text-slate-202 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                            className="w-full text-xs p-2.5 pr-14 bg-white border border-slate-300 !text-black rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
                             required
                           />
                           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -4364,7 +4387,7 @@ export default function PerformanceTrackingView() {
                               setIsEditOwnerDropdownOpen(true);
                               setEditOwnerSearchQuery(editBrandOwner);
                             }}
-                            className="w-full text-xs p-2.5 pr-14 bg-[#141418] border border-slate-800 text-slate-202 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                            className="w-full text-xs p-2.5 pr-14 bg-white border border-slate-300 !text-black rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
                             required
                           />
                           <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -4460,6 +4483,20 @@ export default function PerformanceTrackingView() {
                             className="w-4 h-4 accent-amber-500 cursor-pointer"
                           />
                           <span className="font-semibold text-slate-205">{editPreorderActive ? 'Yes (Pre-order enabled)' : 'No'}</span>
+                        </label>
+                      </div>
+
+                      <div>
+                        <label className="block text-[10px] font-bold text-emerald-600 mb-1.5 uppercase tracking-wider font-mono">ProductActive:</label>
+                        <label className="flex items-center gap-2.5 w-full text-xs p-2.5 bg-[#141418] border border-slate-800 rounded-lg cursor-pointer select-none">
+                          <input
+                            id="edit-product-active-checkbox"
+                            type="checkbox"
+                            checked={editProductActive}
+                            onChange={e => setEditProductActive(e.target.checked)}
+                            className="w-4 h-4 accent-emerald-600 cursor-pointer"
+                          />
+                          <span className="font-semibold text-slate-205">{editProductActive ? 'True (Active)' : 'False (Inactive)'}</span>
                         </label>
                       </div>
                     </div>
@@ -4935,9 +4972,10 @@ export default function PerformanceTrackingView() {
                     <p role="alert" id="edit-product-save-notice" className="mr-auto text-[11px] text-rose-300">{productSaveNotice}</p>
                   )}
                   <button 
+                    id="edit-product-cancel-btn"
                     onClick={() => setEditingProductId(null)}
                     disabled={isSavingProduct}
-                    className="px-4 py-2 bg-slate-900 border border-slate-800 hover:bg-slate-800 text-slate-400 hover:text-white rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 bg-white border border-slate-300 hover:bg-slate-100 !text-black rounded-xl text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
                   >
                     Cancel
                   </button>

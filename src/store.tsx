@@ -990,7 +990,11 @@ export const CRMProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Products CRUD
   const addProduct = useCallback(async (prodData: Omit<ProductPerformance, 'id'>): Promise<ProductPerformance | null> => {
     try {
-      const created = await productRepository.create(prodData);
+      const normalizedProdData = {
+        ...prodData,
+        ProductActive: prodData.ProductActive !== undefined ? Boolean(prodData.ProductActive) : true,
+      };
+      const created = await productRepository.create(normalizedProdData);
       setProducts(prev => [...prev, created]);
       return created;
     } catch (err: any) {

@@ -2272,6 +2272,7 @@ export function mergeMasterProductUpdationOverrides(params: {
         whatsappSales: 0,
         countersaleSales: 0,
         preorderactive: false,
+        ProductActive: true,
         culinarydetails: false,
         ayurvedicproduct: false,
         aiContentLink: patch.aiContentLink || '',

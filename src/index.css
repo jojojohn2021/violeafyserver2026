@@ -214,6 +214,15 @@ body,
   border-color: #CBD5E1 !important;
 }
 
+[id="edit-prod-modal"] [id="edit-product-cancel-btn"],
+[id="edit-prod-modal"] .edit-cat-dropdown,
+[id="edit-prod-modal"] .edit-cat-dropdown button,
+[id="edit-prod-modal"] .edit-cat-dropdown span,
+[id="add-prod-form"] .add-cat-dropdown button,
+[id="add-prod-form"] .add-cat-dropdown span {
+  color: #000000 !important;
+}
+
 /* Section Containers, Filter Controls, Sub-tabs */
 [id="products-sub-tabs"],
 [id="all-products-search-bar"],

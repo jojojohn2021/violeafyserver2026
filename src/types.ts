@@ -123,6 +123,7 @@ export interface ProductPerformance {
   stockIn?: number;
   stockOut?: number;
   preorderactive?: boolean;
+  ProductActive?: boolean;
   culinarydetails?: boolean;
   ayurvedicproduct?: boolean;
   amazonWeblink?: string;
@@ -282,6 +283,11 @@ export interface CustomerPerformance {
   phone?: string;
   countrymobilecode?: string;
   mobilenumberwithcountrycode?: string;
+  mobileNumberpluscode?: string;
+  whatsappMarketingOptIn?: boolean;
+  whatsappMarketingOptOut?: boolean;
+  whatsappMarketingConsentAt?: string | null;
+  whatsappMarketingConsentSource?: string | null;
   address: string;
   state: string;
   district: string;
@@ -1677,6 +1683,181 @@ export interface LegacyHomeBannerMainVideo {
   slideDurationSec?: number;
   slides?: BannerSlideItem[];
   updatedAt: string;
+}
+
+// ============================================================================
+// WhatsApp Marketing Module Types
+// ============================================================================
+
+export type WhatsAppMarketingTemplateId =
+  | 'whatsappTemplate_Festival_Christmas'
+  | 'whatsappTemplate_Festival_Happynewyear'
+  | 'whatsappTemplate_Festival_Onam'
+  | 'whatsappTemplate_Festival_Valentinesday'
+  | 'whatsappTemplate_Marketing_1'
+  | 'whatsappTemplate_Marketing_2'
+  | 'whatsappTemplate_Marketing_3'
+  | 'whatsappTemplate_Marketing_4'
+  | 'whatsappTemplate_Marketing_5'
+  | 'whatsappTemplate_Season_1'
+  | 'whatsappTemplate_Season_2'
+  | 'whatsappTemplate_Season_3'
+  | 'whatsappTemplate_Season_4';
+
+export type WhatsAppCampaignStatus =
+  | 'preparing'
+  | 'scheduled'
+  | 'processing'
+  | 'completed'
+  | 'partial_failed'
+  | 'failed'
+  | 'cancelled';
+
+export type WhatsAppRecipientStatus =
+  | 'pending'
+  | 'processing'
+  | 'retry_wait'
+  | 'sent'
+  | 'delivered'
+  | 'read'
+  | 'failed'
+  | 'skipped'
+  | 'cancelled'
+  | 'unknown';
+
+export interface WhatsAppMarketingTemplateItem {
+  id: WhatsAppMarketingTemplateId;
+  label: string;
+  category: 'Festival' | 'Marketing' | 'Season';
+  imageField: string;
+  imageUrl: string;
+  imageStoragePath?: string;
+  metaTemplateName: string;
+  languageCode: string;
+  supportsImageHeader: boolean;
+  requiresBodyParameters: boolean;
+  bodyParameterKeys?: string[];
+  configuredForMeta: boolean;
+  fieldTypeWarning?: string | null;
+}
+
+export interface WhatsAppMarketingMaskedConfig {
+  whatsappToken: string;
+  whatsappPhoneId: string;
+  whatsappApiUrl: string;
+  configured: {
+    whatsappToken: boolean;
+    whatsappPhoneId: boolean;
+    whatsappApiUrl: boolean;
+  };
+  fieldTypeWarnings: Array<{ field: string; expected: string; actualType: string }>;
+}
+
+export type WhatsAppRecipientSourceType = 'customer' | 'lead';
+
+export interface WhatsAppRecipientSelectionInput {
+  sourceType: WhatsAppRecipientSourceType;
+  sourceId: string;
+}
+
+export interface WhatsAppMarketingCustomerRow {
+  id: string;
+  sourceType?: 'customer';
+  name: string;
+  mobileNumberpluscode: string;
+  normalizedPhone: string | null;
+  phoneValid: boolean;
+  phoneError?: string | null;
+  whatsappMarketingOptIn: boolean;
+  whatsappMarketingOptOut: boolean;
+  suppressed?: boolean;
+  whatsappMarketingConsentAt: string | null;
+  whatsappMarketingConsentSource: string | null;
+  eligible: boolean;
+  reasonCode?: string;
+  ineligibleReason: string | null;
+}
+
+export interface WhatsAppMarketingLeadRow {
+  id: string;
+  leadId: string;
+  sourceType: 'lead';
+  name: string;
+  mobilenumberwithcountrycode: string;
+  mobileNumberpluscode: string;
+  normalizedPhone: string | null;
+  normalizedDigits: string | null;
+  status: string | null;
+  source: string | null;
+  whatsappMarketingOptIn: boolean;
+  whatsappMarketingOptOut: boolean;
+  suppressed?: boolean;
+  whatsappMarketingConsentAt: string | null;
+  whatsappMarketingConsentSource: string | null;
+  eligible: boolean;
+  reasonCode: string;
+  ineligibleReason: string | null;
+}
+
+export interface WhatsAppMarketingCampaign {
+  id: string;
+  template: WhatsAppMarketingTemplateId;
+  metaTemplateName: string;
+  languageCode: string;
+  imageUrl: string;
+  imageStoragePath: string;
+  scheduledAt: string;
+  timezone: string;
+  status: WhatsAppCampaignStatus;
+  totalCustomers: number;
+  acceptedCount?: number;
+  sentCount: number;
+  failedCount: number;
+  deliveredCount: number;
+  readCount: number;
+  skippedCount: number;
+  cancelledCount: number;
+  unknownCount: number;
+  sourceCounts?: { customer: number; lead: number };
+  schemaVersion?: number;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+  cancelledAt: string | null;
+  idempotencyKey: string;
+  leaseOwner: string | null;
+  leaseUntil: string | null;
+  lastErrorCode?: string | null;
+  lastErrorMessage?: string | null;
+}
+
+export interface WhatsAppMarketingRecipient {
+  id: string;
+  sourceType?: WhatsAppRecipientSourceType;
+  sourceId?: string;
+  customerId: string | null;
+  leadId?: string | null;
+  canonicalIdentityKey?: string;
+  eligibilityReason?: string | null;
+  eligibilityCheckedAt?: string | null;
+  name: string;
+  mobileNumberpluscode: string;
+  status: WhatsAppRecipientStatus;
+  attemptCount: number;
+  nextAttemptAt: string | null;
+  leaseOwner: string | null;
+  leaseUntil: string | null;
+  whatsappMessageId: string | null;
+  lastErrorCode: string | null;
+  lastErrorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  sentAt: string | null;
+  deliveredAt: string | null;
+  readAt: string | null;
+  failedAt: string | null;
 }
 
 

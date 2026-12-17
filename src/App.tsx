@@ -6,6 +6,7 @@ import DashboardView from './components/DashboardView';
 import TasksCalendarView from './components/TasksCalendarView';
 import PerformanceTrackingView from './components/PerformanceTrackingView';
 import WhatsAppIntegrationView from './components/WhatsAppIntegrationView';
+import WhatsAppMarketingView from './components/WhatsAppMarketingView';
 import SecurityControlView from './components/SecurityControlView';
 import CustomerManagementView from './components/CustomerManagementView';
 import LoginScreen from './components/LoginScreen';
@@ -32,10 +33,10 @@ import {
   BarChart3, Users, Briefcase, Calendar, TrendingUp, MessageSquare, 
   ShieldCheck, LayoutDashboard, Menu, X, HelpCircle, ShieldAlert, UserCheck, Gift,
   LogOut, Receipt, Coins, Layout, Sparkles, ShoppingBag, Settings, Loader2, PackageCheck,
-  Truck, CheckCircle2, RotateCcw, Package, Star, ClipboardList, ChevronDown, ChevronRight, Film
+  Truck, CheckCircle2, RotateCcw, Package, Star, ClipboardList, ChevronDown, ChevronRight, Film, Megaphone
 } from 'lucide-react';
 
-type ModuleTab = 'dashboard' | 'customers' | 'sales_orders' | 'preorders' | 'brand_owner_assignment' | 'complete_packing' | 'create_shipment' | 'confirm_delivery' | 'process_return' | 'order_operations' | 'schedules' | 'performance' | 'ai_product_content' | 'banner_management' | 'product_reviews' | 'whatsapp' | 'security' | 'referrals' | 'users' | 'influencer_marketing' | 'shopping' | 'settings';
+type ModuleTab = 'dashboard' | 'customers' | 'sales_orders' | 'preorders' | 'brand_owner_assignment' | 'complete_packing' | 'create_shipment' | 'confirm_delivery' | 'process_return' | 'order_operations' | 'schedules' | 'performance' | 'ai_product_content' | 'banner_management' | 'product_reviews' | 'whatsapp' | 'whatsapp_marketing' | 'security' | 'referrals' | 'users' | 'influencer_marketing' | 'shopping' | 'settings';
 
 const AI_PRODUCT_SUBMENUS: { id: AIProductSubmenuId; label: string }[] = [
   { id: 'generate', label: 'Generate Product Content' },
@@ -168,6 +169,7 @@ function CRMAppShell() {
     { id: 'banner_management', name: 'Banner Management', icon: Film, moduleCheck: 'Banner Management' },
     { id: 'product_reviews', name: 'Product Reviews', icon: Star, moduleCheck: 'Product Reviews' },
     { id: 'whatsapp', name: 'WhatsApp Automation', icon: MessageSquare, moduleCheck: 'WhatsApp Integration' },
+    { id: 'whatsapp_marketing', name: 'WhatsApp Marketing', icon: Megaphone, moduleCheck: 'WhatsApp Marketing' },
     { id: 'influencer_marketing', name: 'Influencer Marketing', icon: Sparkles, moduleCheck: 'Campaigns & ROI' },
     { id: 'security', name: 'Security & Access Grid', icon: ShieldCheck, moduleCheck: 'Security Audit' },
     { id: 'users', name: 'User Management', icon: Users, moduleCheck: 'User Management' },
@@ -176,7 +178,7 @@ function CRMAppShell() {
   // If a role does not have READ access to a tab, filter it out
   const visibleNavigation = navigationItems.filter(item => hasAccess(item.moduleCheck, 'read'));
 
-  const displayedNavs = currentUser?.role === 'Referral Team'
+  const displayedNavs = (currentUser?.role === 'Referral Team'
     ? navigationItems.filter(
         item =>
           item.id === 'dashboard' ||
@@ -189,7 +191,8 @@ function CRMAppShell() {
       ? navigationItems.filter(
           item => (item.id !== 'security' && item.id !== 'users') || hasAccess(item.moduleCheck, 'read')
         )
-      : navigationItems;
+      : navigationItems
+  ).filter(item => item.id !== 'whatsapp_marketing' || (currentUser?.role === 'Admin' && hasAccess('WhatsApp Marketing', 'read')));
 
   // Automatically switch activeTab to the first permitted menu item when current tab is restricted
   React.useEffect(() => {
@@ -462,6 +465,9 @@ function CRMAppShell() {
               )}
               {activeTab === 'product_reviews' && <ProductReviewsManagementView />}
               {activeTab === 'whatsapp' && <WhatsAppIntegrationView />}
+              {activeTab === 'whatsapp_marketing' && currentUser?.role === 'Admin' && hasAccess('WhatsApp Marketing', 'read') && (
+                <WhatsAppMarketingView />
+              )}
               {activeTab === 'influencer_marketing' && <InfluencerMarketingView />}
               {activeTab === 'security' && <SecurityControlView />}
               {activeTab === 'users' && <UserManagementView />}

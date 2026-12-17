@@ -2,9 +2,13 @@
   "firestore": [
     {
       "database": "violeafydb",
-      "rules": "firestore.rules"
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
     }
   ],
+  "storage": {
+    "rules": "storage.rules"
+  },
   "hosting": {
     "target": "server-site",
     "public": "dist",
@@ -35,6 +39,20 @@
       }
     ],
     "rewrites": [
+      {
+        "source": "/api/whatsapp/webhook",
+        "run": {
+          "serviceId": "violeafy-whatsapp-webhook",
+          "region": "asia-south1"
+        }
+      },
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "violeafy-api",
+          "region": "asia-south1"
+        }
+      },
       {
         "source": "**",
         "destination": "/index.html"

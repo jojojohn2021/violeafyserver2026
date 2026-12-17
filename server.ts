@@ -27,12 +27,21 @@ import { registerPreorderManagementRoutes, PREORDERS_COLLECTION, PREORDER_IDEMPO
 import { registerAIProductContentRoutes, uploadBufferToFirebaseStorage } from "./src/services/aiProductContentService";
 import { registerAICommerceAndDiscoveryRoutes, syncProductToPublicProjectionAndQueueJobs } from "./src/services/aiCommerceService";
 import { registerBannerManagementRoutes, BANNERS_COLLECTION, HOME_BANNERS_COLLECTION } from "./src/services/bannerManagementService";
+import { registerWhatsAppMarketingRoutes } from "./src/services/whatsappMarketingService";
+import { redactGlobalConfigForClient } from "./src/services/whatsapp/config";
 import { allocateUniqueEightDigitSku, enforceSkuImmutabilityOnUpdate, isValidEightDigitNumericSku } from "./src/services/skuAllocationService";
 
 dotenv.config();
 
 const app = express();
-app.use(express.json({ limit: "50mb" }));
+app.use(
+  express.json({
+    limit: "50mb",
+    verify: (req: any, _res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 app.use(express.urlencoded({ limit: "50mb", extended: true }));
 
 // Multer setup for multipart/form-data uploads (in-memory)
@@ -659,6 +668,10 @@ app.post('/api/products', requireAuthenticatedRequest, upload.single('image'), a
 
     const payload: any = { ...body, id: productId, sku: assignedSku };
     payload.preorderactive = body.preorderactive === true || String(body.preorderactive).toLowerCase() === 'true';
+    payload.ProductActive =
+      body.ProductActive === undefined || body.ProductActive === ''
+        ? true
+        : body.ProductActive === true || String(body.ProductActive).toLowerCase() === 'true';
     payload.culinarydetails = body.culinarydetails === true || String(body.culinarydetails).toLowerCase() === 'true';
     delete payload.featuredproducts;
     delete payload.featuredprdsortorder;
@@ -773,6 +786,13 @@ registerBannerManagementRoutes({
   adminDb,
   adminAuth,
   adminStorage,
+});
+registerWhatsAppMarketingRoutes({
+  app,
+  adminDb,
+  adminAuth,
+  adminStorage,
+  enableBackgroundWorker: true,
 });
 
 // Section 19: Next Unique 8-Digit Numeric SKU Allocation Endpoint
@@ -1787,10 +1807,10 @@ const handleGetReturnsStage = async (req: express.Request, res: express.Response
 app.get("/api/operations/returns", handleGetReturnsStage);
 app.get("/api/v1/operations/returns", handleGetReturnsStage);
 
-// Global Notification Config APIs (Sections 62-63, 81)
+// Global Notification Config APIs (Sections 62-63, 81) — secrets strictly redacted
 app.get("/api/config/global", async (req: express.Request, res: express.Response) => {
   try {
-    const config = await operationsService.getGlobalNotificationConfig();
+    const config = redactGlobalConfigForClient(await operationsService.getGlobalNotificationConfig());
     return res.json({ success: true, config });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || "Failed to fetch global notification config" });
@@ -1798,7 +1818,7 @@ app.get("/api/config/global", async (req: express.Request, res: express.Response
 });
 app.get("/api/v1/config/global", async (req: express.Request, res: express.Response) => {
   try {
-    const config = await operationsService.getGlobalNotificationConfig();
+    const config = redactGlobalConfigForClient(await operationsService.getGlobalNotificationConfig());
     return res.json({ success: true, config });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || "Failed to fetch global notification config" });
@@ -1807,7 +1827,7 @@ app.get("/api/v1/config/global", async (req: express.Request, res: express.Respo
 
 app.post("/api/config/global", async (req: express.Request, res: express.Response) => {
   try {
-    const config = await operationsService.saveGlobalNotificationConfig(req.body);
+    const config = redactGlobalConfigForClient(await operationsService.saveGlobalNotificationConfig(req.body));
     return res.json({ success: true, config });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || "Failed to save global notification config" });
@@ -1815,7 +1835,7 @@ app.post("/api/config/global", async (req: express.Request, res: express.Respons
 });
 app.post("/api/v1/config/global", async (req: express.Request, res: express.Response) => {
   try {
-    const config = await operationsService.saveGlobalNotificationConfig(req.body);
+    const config = redactGlobalConfigForClient(await operationsService.saveGlobalNotificationConfig(req.body));
     return res.json({ success: true, config });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || "Failed to save global notification config" });

@@ -346,6 +346,54 @@ service cloud.firestore {
       allow write: if isSignedIn() || true;
     }
 
+    // Global configuration (contains server-only secrets like whatsappToken, SmtpPass).
+    // Client reads/writes are strictly denied; clients use safe backend projections.
+    match /global/{docId} {
+      allow read, write: if false;
+    }
+
+    // WhatsApp Marketing & Cloud Integration Server-Only Collections
+    // Strictly server-only (Admin SDK via authenticated admin endpoints, IAM internal workers & signed webhooks).
+    match /whatsappCampaigns/{campaignId} {
+      allow read, write: if false;
+      match /recipients/{recipientId} {
+        allow read, write: if false;
+      }
+    }
+    match /whatsappCampaignIdempotency/{keyId} {
+      allow read, write: if false;
+    }
+    match /whatsappMessageLookup/{messageId} {
+      allow read, write: if false;
+    }
+    match /whatsappWebhookEvents/{eventId} {
+      allow read, write: if false;
+    }
+    match /whatsappConfig/{docId} {
+      allow read, write: if false;
+    }
+    match /whatsappTemplates/{templateId} {
+      allow read, write: if false;
+    }
+    match /whatsappTaskOutbox/{taskId} {
+      allow read, write: if false;
+    }
+    match /whatsappInboundMessages/{msgId} {
+      allow read, write: if false;
+    }
+    match /whatsappSuppressions/{suppressionId} {
+      allow read, write: if false;
+    }
+    match /whatsappConsentHistory/{entryId} {
+      allow read, write: if false;
+    }
+    match /whatsappAuditLogs/{logId} {
+      allow read, write: if false;
+    }
+    match /whatsappIntegrationHealth/{docId} {
+      allow read, write: if false;
+    }
+
     // Audit Logs
     match /audit_logs/{logId} {
       allow read, create: if true;

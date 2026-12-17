@@ -10,69 +10,96 @@ service firebase.storage {
         && request.resource.size <= 10 * 1024 * 1024;
     }
 
-    match /products/{productId}/main.jpg {
-      allow read: if true;
-      allow write: if signedIn() && validImage();
+    function validBannerMedia() {
+      return (request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+          && request.resource.size <= 15 * 1024 * 1024)
+        || (request.resource.contentType.matches('video/(mp4|webm|quicktime)')
+          && request.resource.size <= 50 * 1024 * 1024);
     }
 
-    match /products/{productId}/images/{imageId} {
-      allow read: if true;
-      allow write: if signedIn() && validImage();
+    function adminUser() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
     }
 
+    // Product images and videos are publicly readable
+    match /products/{productId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if signedIn();
+    }
+
+    // AI Product Content studio images
     match /ai_products/{draftId}/images/{imageId} {
       allow read: if true;
       allow write: if signedIn() && validImage();
     }
 
-    match /products/{productId}/videos/{videoId} {
-      allow read: if true;
-      allow write: if signedIn()
-        && request.resource.contentType.matches('video/.*')
-        && request.resource.size <= 50 * 1024 * 1024;
-    }
-
-    match /categories/{categoryId}/main.jpg {
+    // Category images
+    match /categories/{categoryId}/{allPaths=**} {
       allow read: if true;
       allow write: if signedIn() && validImage();
     }
 
-    function validBannerMedia() {
-      return (request.resource.contentType.matches('image/(jpeg|png|webp|gif)') && request.resource.size <= 15 * 1024 * 1024)
-        || (request.resource.contentType.matches('video/mp4') && request.resource.size <= 50 * 1024 * 1024);
-    }
-
-    match /banners/{bannerId}/{fileName} {
-      allow read: if true;
-      allow write: if signedIn() && validBannerMedia();
-    }
-
-    match /banners/{pageType}/{pageIdOrGlobal}/{bannerId}/{variantFolder}/{fileName} {
+    // Dynamic banner media (public read; signed-in CRM/admin writes for images & videos)
+    match /banners/{allPaths=**} {
       allow read: if true;
       allow create, update: if signedIn() && validBannerMedia();
       allow delete: if signedIn();
     }
 
+    // User profile avatars and media
+    match /users/{userId}/{allPaths=**} {
+      allow read: if true;
+      allow write: if signedIn() && request.auth.uid == userId;
+    }
+
+    // Customer review media: customer_reviews/{userUid}/{productId}/{reviewId}/{mediaId}_{safeFileName}
+    // - Only the authenticated owner may create objects inside their own directory.
+    // - Create-only (no overwrite / delete from clients); server-side Admin SDK handles cleanup.
+    // - No client reads: published media is delivered through short-lived server-signed URLs,
+    //   so draft / pending / rejected media is never publicly accessible.
+    match /customer_reviews/{userUid}/{productId}/{reviewId}/{fileName} {
+      allow read: if false;
+      allow create: if request.auth != null
+        && request.auth.uid == userUid
+        && resource == null
+        && fileName.matches('^[A-Za-z0-9\\-]{8,64}_[A-Za-z0-9._\\-]{1,100}$')
+        && (
+          (request.resource.contentType.matches('image/(jpeg|png|webp|heic|heif)')
+            && request.resource.size <= 8 * 1024 * 1024)
+          || (request.resource.contentType.matches('video/(mp4|quicktime|webm)')
+            && request.resource.size <= 50 * 1024 * 1024)
+        );
+      allow update, delete: if false;
+    }
+
+    // CRM attachments & legacy reviews
     match /attachments/{entityId}/{fileId} {
       allow read: if signedIn();
       allow write: if signedIn() && request.resource.size <= 50 * 1024 * 1024;
     }
 
-    match /users/{userId}/{fileName} {
-      allow read: if signedIn();
-      allow write: if signedIn() && validImage();
-    }
-
-    match /reviews/{productId}/{fileName} {
+    // WhatsApp template media (public read for WhatsApp Cloud API; signed-in CRM writes)
+    match /whatsapp/{allPaths=**} {
       allow read: if true;
-      allow write: if signedIn() && request.resource.size <= 50 * 1024 * 1024;
+      allow create, update: if signedIn() && validImage();
+      allow delete: if signedIn();
     }
 
-    // Product Details images: uploaded by the server (Admin SDK) or directly by signed-in admins.
-    function adminUser() {
-      return signedIn() && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    // WhatsApp Marketing immutable versioned template images:
+    // Backend Admin SDK uploads, validates magic bytes, serves authorized previews,
+    // and uploads media to Meta Cloud API (no direct browser writes or deletes).
+    match /whatsappMarketing/{templateId}/{fileName} {
+      allow read: if false;
+      allow write: if false;
     }
 
+    match /reviews/{allPaths=**} {
+      allow read: if true;
+      allow create, update: if signedIn() && request.resource.size <= 50 * 1024 * 1024;
+      allow delete: if signedIn();
+    }
+
+    // Product Details & Brand Owner certificates / images
     match /product_details/{productId}/certificates/{certificateId}/{fileName} {
       allow read: if true;
       allow create, update: if adminUser() && validImage();
@@ -83,6 +110,11 @@ service firebase.storage {
       allow read: if true;
       allow create, update: if adminUser() && validImage();
       allow delete: if adminUser();
+    }
+
+    // Default: no access
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

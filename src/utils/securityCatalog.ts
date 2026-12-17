@@ -243,6 +243,17 @@ export const SECURITY_MODULES_CATALOG: SecurityModuleCatalogEntry[] = [
   },
   {
     menuOrder: 20,
+    menuId: 'whatsapp_marketing',
+    module: 'WhatsApp Marketing',
+    label: 'WhatsApp Marketing',
+    sidebarName: 'WhatsApp Marketing',
+    componentName: 'WhatsAppMarketingView.tsx',
+    category: 'Engagement & Marketing',
+    aliases: ['whatsapp marketing', 'whatsapp campaigns'],
+    submenus: ['Schedule', 'Setup'],
+  },
+  {
+    menuOrder: 21,
     menuId: 'influencer_marketing',
     module: 'Campaigns & ROI',
     label: 'Influencer Marketing',

@@ -34,6 +34,7 @@
    firebase deploy --only hosting
    ```
    Confirm `firebase.json` routes `/api/whatsapp/webhook` -> `violeafy-whatsapp-webhook` and `/api/**` -> `violeafy-api` before the `** -> /index.html` SPA catch-all.
+   - **Meta Developer Dashboard Webhook Callback URL**: `https://www.vionaturescience.in/api/whatsapp/webhook`
 
 ## 4. Controlled Production Cutover
 1. Disable legacy in-process worker (`WHATSAPP_WORKER_DISABLED=true` on `violeafy-api`) before enabling Cloud Scheduler on `violeafy-whatsapp-worker`.

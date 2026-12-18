@@ -202,7 +202,7 @@ export async function uploadWhatsAppTemplateImage(
   onProgress?.(20);
   const form = new FormData();
   form.append('templateId', templateId);
-  form.append('image', file);
+  form.append('file', file);
 
   const res = await apiFetch('/api/whatsapp/upload', {
     method: 'POST',

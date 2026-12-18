@@ -47,7 +47,7 @@ Admins can record explicit opt-in or opt-out in the **Schedule** tab (or via `PO
 
 ## 6. Meta Webhook Setup
 1. In Meta Developer Portal → WhatsApp → Configuration → Webhook:
-   - Callback URL: `https://<your-server>/api/whatsapp/webhook`
+   - Callback URL: `https://www.vionaturescience.in/api/whatsapp/webhook`
    - Verify Token: exact value of `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
 2. Subscribe to the **`messages`** field (delivers `sent`, `delivered`, `read`, `failed` status events).
 3. All events are signature-verified against `req.rawBody` (`X-Hub-Signature-256`), persisted in `whatsappWebhookEvents` before acknowledgement, deduplicated, and applied monotonically without regressing `delivered`/`read` milestones.

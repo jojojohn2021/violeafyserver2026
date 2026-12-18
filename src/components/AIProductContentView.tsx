@@ -2781,11 +2781,24 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
                     )}
 
                   {/* Section C: Health Benefits, Nutritional Information & Safety Precautions */}
+                  {(() => {
+                    const isHomeCareDraft = Boolean(
+                      editedPayload.is_home_care_product || draftDetail?.draft?.is_home_care_product
+                    );
+                    const hasHealthOrNutritionData =
+                      (editedPayload.health_benefits?.length || 0) > 0 ||
+                      (editedPayload.nutritional_benefits?.length || 0) > 0 ||
+                      Boolean(editedPayload.nutritional_information && editedPayload.nutritional_information.trim());
+                    const hideHealthAndNutrition = isHomeCareDraft && !hasHealthOrNutritionData;
+                    return (
                   <div className="space-y-5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                       <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
-                        3. Health Benefits, Nutrition & Safety Precautions (Section 16)
+                        {hideHealthAndNutrition
+                          ? '3. Safety Precautions (Home Care Product)'
+                          : '3. Health Benefits, Nutrition & Safety Precautions (Section 16)'}
                       </h3>
+                      {!hideHealthAndNutrition && (
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -2829,9 +2842,11 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
                           <Plus className="w-3 h-3" /> Add Health Benefit Claim
                         </button>
                       </div>
+                      )}
                     </div>
 
-                    {/* 1. Health Benefits (Numbered Structured Points: Title: Description) */}
+                    {/* 1. Health Benefits — Hidden when Home Care Product = Yes */}
+                    {!hideHealthAndNutrition && (
                     <div>
                       <div className="flex items-center justify-between mb-2">
                         <h4 className="text-xs font-black text-slate-800 uppercase tracking-wide">
@@ -2927,9 +2942,10 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
                         ))}
                       </div>
                     </div>
+                    )}
 
-                    {/* 2. Nutritional Information (FSSAI Nutritional Facts Table — exported to products.nutritionalInformation) */}
-                    {(() => {
+                    {/* 2. Nutritional Information (FSSAI Nutritional Facts Table — hidden when Home Care Product = Yes) */}
+                    {!hideHealthAndNutrition && (() => {
                       const prodNameForNutr =
                         editedPayload.english_product_name ||
                         draftDetail?.draft.source_product_name ||
@@ -3183,6 +3199,8 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
                       />
                     </div>
                   </div>
+                    );
+                  })()}
 
                   {/* Section D: Conditional Ayurvedic Medicinal Monograph (Section 16.3 & 18.2) — Only when Ayurvedic Product = Yes */}
                   {(editedPayload.is_ayurvedic_product !== undefined

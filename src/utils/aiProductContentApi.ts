@@ -477,6 +477,8 @@ export function buildClientFallbackContent(
       : buildStructuredSafetyPrecautionsText(cleanName),
     ayurveda_applicability,
     is_ayurvedic_product: isAyurvedicSelected,
+    is_food_and_health_product: options?.isFoodAndHealthProduct === true,
+    is_home_care_product: isHomeCareExplicit,
     ayurveda:
       ayurveda_applicability === 'applicable'
         ? {
@@ -659,22 +661,24 @@ export function buildMasterComparisonDiffClient(params: {
       }
     }
 
-    const approvedClaims = (payload.health_benefits || [])
-      .filter((hb) => hb.review_status !== 'rejected')
-      .map((hb) => ({
-        claim: hb.claim,
-        review_status: 'approved' as const,
-      }));
-    pushItem('healthBenefits', 'Health Benefits', 'health', 'healthBenefits', approvedClaims);
-    pushItem('nutritionalBenefits', 'Nutritional Benefits', 'health', 'nutritionalBenefits', payload.nutritional_benefits);
-    pushItem(
-      'nutritionalInformation',
-      'Nutritional Information (Structured Table)',
-      'health',
-      'nutritionalInformation',
-      payload.nutritional_information ||
-        buildStructuredNutritionalInformation(payload.english_product_name)
-    );
+    if (!payload.is_home_care_product) {
+      const approvedClaims = (payload.health_benefits || [])
+        .filter((hb) => hb.review_status !== 'rejected')
+        .map((hb) => ({
+          claim: hb.claim,
+          review_status: 'approved' as const,
+        }));
+      pushItem('healthBenefits', 'Health Benefits', 'health', 'healthBenefits', approvedClaims);
+      pushItem('nutritionalBenefits', 'Nutritional Benefits', 'health', 'nutritionalBenefits', payload.nutritional_benefits);
+      pushItem(
+        'nutritionalInformation',
+        'Nutritional Information (Structured Table)',
+        'health',
+        'nutritionalInformation',
+        payload.nutritional_information ||
+          buildStructuredNutritionalInformation(payload.english_product_name)
+      );
+    }
     pushItem('generalPrecautions', 'General Safety Precautions', 'health', 'generalPrecautions', payload.safety_precautions);
     pushItem(
       'safetyPrecautions',
@@ -1227,6 +1231,8 @@ export async function generateAIProductDraft(params: {
     brand_hint: params.brandHint || masterProduct?.brand || null,
     is_ayurvedic_product:
       params.isAyurvedicProduct ?? (payload.ayurveda_applicability === 'applicable'),
+    is_food_and_health_product: params.isFoodAndHealthProduct === true,
+    is_home_care_product: params.isHomeCareProduct === true,
     status: 'DRAFT',
     current_version_id: versionId,
     approved_version_id: null,

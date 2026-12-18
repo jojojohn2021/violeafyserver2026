@@ -341,6 +341,12 @@ export function validateAIProductContentPayload(
       ...(safety_precautions_text !== undefined ? { safety_precautions_text } : {}),
       ayurveda_applicability,
       is_ayurvedic_product,
+      ...(raw.is_food_and_health_product !== undefined
+        ? { is_food_and_health_product: Boolean(raw.is_food_and_health_product) }
+        : {}),
+      ...(raw.is_home_care_product !== undefined
+        ? { is_home_care_product: Boolean(raw.is_home_care_product) }
+        : {}),
       ayurveda,
       references,
       review_flags,
@@ -803,6 +809,8 @@ export function buildStructuredFallbackContent(
       : buildStructuredSafetyPrecautionsText(cleanName),
     ayurveda_applicability,
     is_ayurvedic_product: isAyurvedicSelected,
+    is_food_and_health_product: options?.isFoodAndHealthProduct === true,
+    is_home_care_product: isHomeCareExplicit,
     ayurveda,
     references,
     review_flags: [
@@ -1019,11 +1027,15 @@ Brand Hint: ${options?.brandHint || 'LeafyMart'}`;
           parsed.ayurveda_applicability = 'applicable';
         }
         if (isHomeCareOpt) {
+          parsed.is_home_care_product = true;
           parsed.health_benefits = [];
           parsed.nutritional_benefits = [];
           parsed.nutritional_information = '';
           parsed.culinary_uses = [];
+        } else {
+          parsed.is_home_care_product = false;
         }
+        parsed.is_food_and_health_product = isFoodAndHealthOpt;
         const validated = validateAIProductContentPayload(parsed);
         const finalPayload: AIProductContentPayload = {
           ...validated.payload,
@@ -1815,23 +1827,25 @@ export function buildMasterComparisonDiff(params: {
       }
     }
 
-    // Health & Safety (only non-rejected claims; strip evidence_level & reference_ids, force review_status = 'approved')
-    const approvedClaims = (payload.health_benefits || [])
-      .filter((hb) => hb.review_status !== 'rejected')
-      .map((hb) => ({
-        claim: hb.claim,
-        review_status: 'approved' as const,
-      }));
-    pushItem('healthBenefits', 'Health Benefits', 'health', 'healthBenefits', approvedClaims);
-    pushItem('nutritionalBenefits', 'Nutritional Benefits', 'health', 'nutritionalBenefits', payload.nutritional_benefits);
-    pushItem(
-      'nutritionalInformation',
-      'Nutritional Information (Structured Table)',
-      'health',
-      'nutritionalInformation',
-      payload.nutritional_information ||
-        buildStructuredNutritionalInformation(payload.english_product_name)
-    );
+    // Health & Safety (skip Health Benefits & Nutrition when Home Care Product = Yes)
+    if (!payload.is_home_care_product) {
+      const approvedClaims = (payload.health_benefits || [])
+        .filter((hb) => hb.review_status !== 'rejected')
+        .map((hb) => ({
+          claim: hb.claim,
+          review_status: 'approved' as const,
+        }));
+      pushItem('healthBenefits', 'Health Benefits', 'health', 'healthBenefits', approvedClaims);
+      pushItem('nutritionalBenefits', 'Nutritional Benefits', 'health', 'nutritionalBenefits', payload.nutritional_benefits);
+      pushItem(
+        'nutritionalInformation',
+        'Nutritional Information (Structured Table)',
+        'health',
+        'nutritionalInformation',
+        payload.nutritional_information ||
+          buildStructuredNutritionalInformation(payload.english_product_name)
+      );
+    }
     pushItem('generalPrecautions', 'General Safety Precautions', 'health', 'generalPrecautions', payload.safety_precautions);
     pushItem(
       'safetyPrecautions',
@@ -3053,6 +3067,8 @@ export function registerAIProductContentRoutes(
         category_hint: categoryHint || payload.category || null,
         brand_hint: brandHint || masterProduct?.brand || null,
         is_ayurvedic_product: payload.is_ayurvedic_product ?? (payload.ayurveda_applicability === 'applicable'),
+        is_food_and_health_product: resolvedIsFoodAndHealth === true,
+        is_home_care_product: resolvedIsHomeCare === true,
         status: 'DRAFT',
         current_version_id: versionId,
         approved_version_id: null,

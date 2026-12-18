@@ -991,6 +991,8 @@ export interface AIProductContentPayload {
   safety_precautions_text?: string;
   ayurveda_applicability: AIAyurvedaApplicability;
   is_ayurvedic_product?: boolean;
+  is_food_and_health_product?: boolean;
+  is_home_care_product?: boolean;
   ayurveda: AIAyurvedaContent | null;
   references: AIContentReference[];
   review_flags: string[];
@@ -1134,6 +1136,8 @@ export interface AIProductDraft {
   category_hint?: string | null;
   brand_hint?: string | null;
   is_ayurvedic_product?: boolean;
+  is_food_and_health_product?: boolean;
+  is_home_care_product?: boolean;
   status: AIProductDraftStatus;
   current_version_id: string;
   approved_version_id: string | null;

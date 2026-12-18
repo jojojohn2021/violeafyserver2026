@@ -276,6 +276,8 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
   // 1. Generate form state
   const [genProductName, setGenProductName] = useState<string>('');
   const [genIsAyurvedicProduct, setGenIsAyurvedicProduct] = useState<boolean>(false);
+  const [genIsFoodAndHealthProduct, setGenIsFoodAndHealthProduct] = useState<boolean>(false);
+  const [genIsHomeCareProduct, setGenIsHomeCareProduct] = useState<boolean>(false);
   const [genMasterProductId, setGenMasterProductId] = useState<string>('');
   const [genCategoryHint, setGenCategoryHint] = useState<string>('');
   const [genBrandHint, setGenBrandHint] = useState<string>('');
@@ -775,6 +777,8 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
         categoryHint: genCategoryHint.trim() || undefined,
         brandHint: genBrandHint.trim() || undefined,
         isAyurvedicProduct: genIsAyurvedicProduct,
+        isFoodAndHealthProduct: genIsFoodAndHealthProduct,
+        isHomeCareProduct: genIsHomeCareProduct,
         actor,
       });
       await loadDraftsList();
@@ -1863,49 +1867,133 @@ export const AIProductContentView: React.FC<AIProductContentViewProps> = ({
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
-                  Ayurvedic Product <span className="text-rose-500">*</span>
-                </label>
-                <div className="flex flex-wrap items-center gap-3">
-                  <label
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                      genIsAyurvedicProduct
-                        ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="genIsAyurvedicProduct"
-                      checked={genIsAyurvedicProduct === true}
-                      onChange={() => setGenIsAyurvedicProduct(true)}
-                      className="accent-[#2E7D32]"
-                    />
-                    Yes
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Ayurvedic Product <span className="text-rose-500">*</span>
                   </label>
-                  <label
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
-                      !genIsAyurvedicProduct
-                        ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="genIsAyurvedicProduct"
-                      checked={genIsAyurvedicProduct === false}
-                      onChange={() => setGenIsAyurvedicProduct(false)}
-                      className="accent-[#2E7D32]"
-                    />
-                    No
-                  </label>
-                  <span className="text-[11px] text-slate-500">
-                    {genIsAyurvedicProduct
-                      ? 'Includes 6-Language Product Names, Ayurveda Applicability: applicable & 4. Conditional Ayurvedic Medicinal Content (Sections 16 & 18.2).'
-                      : 'Excludes 6-Language Product Names, Ayurveda Applicability: applicable & 4. Conditional Ayurvedic Medicinal Content; generates all other features.'}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                        genIsAyurvedicProduct
+                          ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="genIsAyurvedicProduct"
+                        checked={genIsAyurvedicProduct === true}
+                        onChange={() => setGenIsAyurvedicProduct(true)}
+                        className="accent-[#2E7D32]"
+                      />
+                      Yes
+                    </label>
+                    <label
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                        !genIsAyurvedicProduct
+                          ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="genIsAyurvedicProduct"
+                        checked={genIsAyurvedicProduct === false}
+                        onChange={() => setGenIsAyurvedicProduct(false)}
+                        className="accent-[#2E7D32]"
+                      />
+                      No
+                    </label>
+                  </div>
                 </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Food &amp; Health Products
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                        genIsFoodAndHealthProduct
+                          ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="genIsFoodAndHealthProduct"
+                        checked={genIsFoodAndHealthProduct === true}
+                        onChange={() => setGenIsFoodAndHealthProduct(true)}
+                        className="accent-[#2E7D32]"
+                      />
+                      Yes
+                    </label>
+                    <label
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                        !genIsFoodAndHealthProduct
+                          ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="genIsFoodAndHealthProduct"
+                        checked={genIsFoodAndHealthProduct === false}
+                        onChange={() => setGenIsFoodAndHealthProduct(false)}
+                        className="accent-[#2E7D32]"
+                      />
+                      No
+                    </label>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Home Care Products
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <label
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                        genIsHomeCareProduct
+                          ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="genIsHomeCareProduct"
+                        checked={genIsHomeCareProduct === true}
+                        onChange={() => setGenIsHomeCareProduct(true)}
+                        className="accent-[#2E7D32]"
+                      />
+                      Yes
+                    </label>
+                    <label
+                      className={`flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-all ${
+                        !genIsHomeCareProduct
+                          ? 'border-[#2E7D32] bg-emerald-50 text-[#2E7D32] shadow-sm'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="genIsHomeCareProduct"
+                        checked={genIsHomeCareProduct === false}
+                        onChange={() => setGenIsHomeCareProduct(false)}
+                        className="accent-[#2E7D32]"
+                      />
+                      No
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div className="text-[11px] text-slate-500 -mt-2">
+                {genIsHomeCareProduct
+                  ? 'Home Care Products = Yes: Excludes Health Benefits & Nutrition; generates Safety Precautions, Features, and Specifications only.'
+                  : genIsAyurvedicProduct
+                    ? 'Includes 6-Language Product Names, Ayurveda Applicability: applicable & 4. Conditional Ayurvedic Medicinal Content (Sections 16 & 18.2).'
+                    : 'Excludes 6-Language Product Names, Ayurveda Applicability: applicable & 4. Conditional Ayurvedic Medicinal Content; generates all other features.'}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

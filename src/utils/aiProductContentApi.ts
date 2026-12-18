@@ -341,7 +341,13 @@ export function calculateMarketPriceRangeClient(
 
 export function buildClientFallbackContent(
   productName: string,
-  options?: { categoryHint?: string; brandHint?: string; isAyurvedicProduct?: boolean }
+  options?: {
+    categoryHint?: string;
+    brandHint?: string;
+    isAyurvedicProduct?: boolean;
+    isFoodAndHealthProduct?: boolean;
+    isHomeCareProduct?: boolean;
+  }
 ): AIProductContentPayload {
   const cleanName = String(productName || 'LeafyMart Product').trim();
   const lower = cleanName.toLowerCase();
@@ -350,7 +356,9 @@ export function buildClientFallbackContent(
   const isPepper = lower.includes('pepper') || lower.includes('kurumulaku');
   const isCardamom = lower.includes('cardamom') || lower.includes('elaichi');
   const isAmla = lower.includes('amla') || lower.includes('gooseberry');
-  const isHousehold = /cleaner|detergent|repellent|dishwash|handwash|perfume|floor/i.test(cleanName);
+  const isHomeCareExplicit = options?.isHomeCareProduct === true;
+  const isHousehold =
+    isHomeCareExplicit || /cleaner|detergent|repellent|dishwash|handwash|perfume|floor/i.test(cleanName);
 
   const isAyurvedicSelected =
     options?.isAyurvedicProduct === false
@@ -434,19 +442,39 @@ export function buildClientFallbackContent(
     storage_instructions:
       'Store in a cool, dry, and hygienic place away from direct sunlight and moisture. Keep in an airtight container after opening.',
     translations,
-    health_benefits: isHousehold ? [] : buildStructuredHealthBenefits(cleanName),
-    nutritional_benefits: isHousehold
-      ? ['Formulated for household care']
-      : [
-          'Naturally rich in botanical polyphenols and essential volatile oils',
-          'Source of plant-based dietary fiber and trace phytonutrients',
-          'Zero trans fat, zero cholesterol, and free from synthetic additives',
-        ],
-    nutritional_information: buildStructuredNutritionalInformation(cleanName),
-    safety_precautions: safetyPrecautionsTextToLines(
-      buildStructuredSafetyPrecautionsText(cleanName)
-    ),
-    safety_precautions_text: buildStructuredSafetyPrecautionsText(cleanName),
+    health_benefits: isHomeCareExplicit || isHousehold ? [] : buildStructuredHealthBenefits(cleanName),
+    nutritional_benefits: isHomeCareExplicit
+      ? []
+      : isHousehold
+        ? ['Formulated for household care']
+        : [
+            'Naturally rich in botanical polyphenols and essential volatile oils',
+            'Source of plant-based dietary fiber and trace phytonutrients',
+            'Zero trans fat, zero cholesterol, and free from synthetic additives',
+          ],
+    nutritional_information: isHomeCareExplicit
+      ? ''
+      : buildStructuredNutritionalInformation(cleanName),
+    safety_precautions: isHomeCareExplicit
+      ? [
+          'Important',
+          '- External / Household Use Only: Do not ingest. Seek medical attention immediately if swallowed.',
+          '- Eye & Skin Contact: Avoid direct contact with eyes and prolonged contact with sensitive skin; rinse thoroughly with clean water if contact occurs.',
+          '- Keep Out of Reach of Children & Pets: Store securely in a closed container away from children and pets.',
+          '- Ventilation & Surfaces: Use in a well-ventilated area and test on an inconspicuous spot before applying to delicate surfaces.',
+          '- Storage: Keep tightly sealed away from direct sunlight, heat, and food items.',
+        ]
+      : safetyPrecautionsTextToLines(buildStructuredSafetyPrecautionsText(cleanName)),
+    safety_precautions_text: isHomeCareExplicit
+      ? [
+          'Important',
+          '- External / Household Use Only: Do not ingest. Seek medical attention immediately if swallowed.',
+          '- Eye & Skin Contact: Avoid direct contact with eyes and prolonged contact with sensitive skin; rinse thoroughly with clean water if contact occurs.',
+          '- Keep Out of Reach of Children & Pets: Store securely in a closed container away from children and pets.',
+          '- Ventilation & Surfaces: Use in a well-ventilated area and test on an inconspicuous spot before applying to delicate surfaces.',
+          '- Storage: Keep tightly sealed away from direct sunlight, heat, and food items.',
+        ].join('\n')
+      : buildStructuredSafetyPrecautionsText(cleanName),
     ayurveda_applicability,
     is_ayurvedic_product: isAyurvedicSelected,
     ayurveda:
@@ -1114,6 +1142,8 @@ export async function generateAIProductDraft(params: {
   categoryHint?: string;
   brandHint?: string;
   isAyurvedicProduct?: boolean;
+  isFoodAndHealthProduct?: boolean;
+  isHomeCareProduct?: boolean;
   actor: { id: string; email?: string; role?: string };
 }) {
   try {
@@ -1126,6 +1156,8 @@ export async function generateAIProductDraft(params: {
         categoryHint: params.categoryHint,
         brandHint: params.brandHint,
         isAyurvedicProduct: params.isAyurvedicProduct,
+        isFoodAndHealthProduct: params.isFoodAndHealthProduct,
+        isHomeCareProduct: params.isHomeCareProduct,
         actorId: params.actor.id,
         actorEmail: params.actor.email,
         actorRole: params.actor.role,
@@ -1148,6 +1180,8 @@ export async function generateAIProductDraft(params: {
     categoryHint: params.categoryHint || masterProduct?.category,
     brandHint: params.brandHint || masterProduct?.brand,
     isAyurvedicProduct: params.isAyurvedicProduct,
+    isFoodAndHealthProduct: params.isFoodAndHealthProduct,
+    isHomeCareProduct: params.isHomeCareProduct,
   });
 
   const now = new Date().toISOString();

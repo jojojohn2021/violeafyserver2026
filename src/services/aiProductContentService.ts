@@ -603,13 +603,23 @@ export function matchBotanicalKnowledge(productName: string): BotanicalKnowledge
 
 export function buildStructuredFallbackContent(
   productName: string,
-  options?: { categoryHint?: string; brandHint?: string; isAyurvedicProduct?: boolean }
+  options?: {
+    categoryHint?: string;
+    brandHint?: string;
+    isAyurvedicProduct?: boolean;
+    isFoodAndHealthProduct?: boolean;
+    isHomeCareProduct?: boolean;
+  }
 ): AIProductContentPayload {
   const cleanName = String(productName || 'LeafyMart Product').trim();
   const matched = matchBotanicalKnowledge(cleanName);
-  const category = options?.categoryHint?.trim() || matched?.category || 'Spices & Natural Foods';
-  const form = matched?.form || (cleanName.toLowerCase().includes('oil') ? 'Oil' : cleanName.toLowerCase().includes('powder') ? 'Powder' : 'Whole / Natural');
+  const isHomeCareExplicit = options?.isHomeCareProduct === true;
+  const category =
+    options?.categoryHint?.trim() ||
+    (isHomeCareExplicit ? 'Home Care' : matched?.category || 'Spices & Natural Foods');
+  const form = matched?.form || (cleanName.toLowerCase().includes('oil') ? 'Oil' : cleanName.toLowerCase().includes('powder') ? 'Powder' : isHomeCareExplicit ? 'Liquid / Household Formulation' : 'Whole / Natural');
   const isHousehold =
+    isHomeCareExplicit ||
     matched?.ayurveda_applicability === 'not_applicable' ||
     /cleaner|detergent|repellent|dishwash|glass|perfume/i.test(cleanName);
 
@@ -758,19 +768,39 @@ export function buildStructuredFallbackContent(
     storage_instructions:
       'Store in a cool, dry, and hygienic place away from direct sunlight and moisture. Transfer to an airtight container after opening.',
     translations,
-    health_benefits: isHousehold ? [] : buildStructuredHealthBenefits(cleanName),
-    nutritional_benefits: isHousehold
-      ? ['Formulated for effective household hygiene']
-      : [
-          'Naturally rich in botanical polyphenols and essential volatile oils',
-          'Source of plant-based dietary fiber and trace phytonutrients',
-          'Zero trans fat, zero cholesterol, and free from synthetic additives',
-        ],
-    nutritional_information: buildStructuredNutritionalInformation(cleanName),
-    safety_precautions: safetyPrecautionsTextToLines(
-      buildStructuredSafetyPrecautionsText(cleanName)
-    ),
-    safety_precautions_text: buildStructuredSafetyPrecautionsText(cleanName),
+    health_benefits: isHomeCareExplicit || isHousehold ? [] : buildStructuredHealthBenefits(cleanName),
+    nutritional_benefits: isHomeCareExplicit
+      ? []
+      : isHousehold
+        ? ['Formulated for effective household hygiene']
+        : [
+            'Naturally rich in botanical polyphenols and essential volatile oils',
+            'Source of plant-based dietary fiber and trace phytonutrients',
+            'Zero trans fat, zero cholesterol, and free from synthetic additives',
+          ],
+    nutritional_information: isHomeCareExplicit
+      ? ''
+      : buildStructuredNutritionalInformation(cleanName),
+    safety_precautions: isHomeCareExplicit
+      ? [
+          'Important',
+          '- External / Household Use Only: Do not ingest. Seek medical attention immediately if swallowed.',
+          '- Eye & Skin Contact: Avoid direct contact with eyes and prolonged contact with sensitive skin; rinse thoroughly with clean water if contact occurs.',
+          '- Keep Out of Reach of Children & Pets: Store securely in a closed container away from children and pets.',
+          '- Ventilation & Surfaces: Use in a well-ventilated area and test on an inconspicuous spot before applying to delicate surfaces.',
+          '- Storage: Keep tightly sealed away from direct sunlight, heat, and food items.',
+        ]
+      : safetyPrecautionsTextToLines(buildStructuredSafetyPrecautionsText(cleanName)),
+    safety_precautions_text: isHomeCareExplicit
+      ? [
+          'Important',
+          '- External / Household Use Only: Do not ingest. Seek medical attention immediately if swallowed.',
+          '- Eye & Skin Contact: Avoid direct contact with eyes and prolonged contact with sensitive skin; rinse thoroughly with clean water if contact occurs.',
+          '- Keep Out of Reach of Children & Pets: Store securely in a closed container away from children and pets.',
+          '- Ventilation & Surfaces: Use in a well-ventilated area and test on an inconspicuous spot before applying to delicate surfaces.',
+          '- Storage: Keep tightly sealed away from direct sunlight, heat, and food items.',
+        ].join('\n')
+      : buildStructuredSafetyPrecautionsText(cleanName),
     ayurveda_applicability,
     is_ayurvedic_product: isAyurvedicSelected,
     ayurveda,
@@ -862,11 +892,19 @@ export function getOpenAIProviderConfigStatus(): OpenAIProviderConfigStatus {
 
 export async function generateProductContentViaProvider(
   productName: string,
-  options?: { categoryHint?: string; brandHint?: string; isAyurvedicProduct?: boolean }
+  options?: {
+    categoryHint?: string;
+    brandHint?: string;
+    isAyurvedicProduct?: boolean;
+    isFoodAndHealthProduct?: boolean;
+    isHomeCareProduct?: boolean;
+  }
 ): Promise<{ payload: AIProductContentPayload; usage: AIUsageMetadata }> {
   const startMs = Date.now();
   const config = getOpenAIProviderConfigStatus();
   const isAyurvedicOpt = options?.isAyurvedicProduct;
+  const isFoodAndHealthOpt = options?.isFoodAndHealthProduct === true;
+  const isHomeCareOpt = options?.isHomeCareProduct === true;
 
   if (config.readyForLiveContent) {
     const apiKey = (process.env.OPENAI_API_KEY || '').trim();
@@ -881,22 +919,14 @@ export async function generateProductContentViaProvider(
 - ayurveda_applicability: "applicable"
 - ayurveda: object with sanskrit_name, classification, classical_description, rasa[], guna[], virya, vipaka, prabhava, dosha_effects:{vata,pitta,kapha}, parts_used[], medicinal_uses[] (MINIMUM 4 distinct points), classical_formulations[], usage_methods[] (MINIMUM 3 distinct points), anupana[], typical_dosage_note, precautions[], contraindications[], interactions[], references[]`;
 
-    const systemPrompt = `You are the LeafyMart E-Commerce & Botanical Product Content Specialist for OpenAI project "${config.projectName}".
-Return ONLY a valid JSON object matching the exact schema below. Do NOT include any top-level SEO fields (no seo_title, meta_description, seo_keywords, url_slug).
-Required JSON keys:
-- english_product_name (string)
-- botanical_name (string)
-- family (string)
-- category (string)
-- form (string)
-- title (string)
-- description (string)
-- key_features (string[])
-- culinary_uses (string[] — kitchen, cooking, or bakery uses ONLY; use [] if not used in kitchen/bakery; some products may have both culinary_uses and practical_uses)
-- practical_uses (string[] — Ayurvedic / traditional practical uses and how to use; some products may have both culinary_uses and practical_uses)
-- storage_instructions (string)
-${ayurvedicPromptInstruction}
-- health_benefits: Array<{ claim, evidence_level: "traditional_use"|"nutritional"|"preliminary_study"|"human_study"|"insufficient_evidence", reference_ids: string[], review_status: "pending_review" }> — provide 6 numbered-style titled wellness points formatted as "Title: Description" (e.g., "Rich in antioxidants: ...", "Supports immunity: ...", "Digestive health: ...", "Heart health: ...", "Skin and hair health: ...", "Traditional Ayurvedic use: ..."), tailored to the product with responsible non-miraculous wording.
+    const healthNutritionSafetyInstruction = isHomeCareOpt
+      ? `- health_benefits: [] (MUST be empty array because Home Care Products is Yes — do NOT generate Health Benefits)
+- nutritional_benefits: [] (MUST be empty array because Home Care Products is Yes — do NOT generate Nutrition)
+- nutritional_information: "" (MUST be empty string because Home Care Products is Yes — do NOT generate Nutritional Information)
+- culinary_uses: [] (MUST be empty array for Home Care products)
+- safety_precautions_text (multi-line string structured with heading "Important", followed by bullet lines "- Topic: Explanation" tailored for Home Care household safety: External/Household Use Only, Eye & Skin Contact, Keep Out of Reach of Children & Pets, Surface/Ventilation Care, and Safe Storage)
+- safety_precautions (string[] — array of the non-empty lines from safety_precautions_text)`
+      : `- health_benefits: Array<{ claim, evidence_level: "traditional_use"|"nutritional"|"preliminary_study"|"human_study"|"insufficient_evidence", reference_ids: string[], review_status: "pending_review" }> — provide 6 numbered-style titled wellness points formatted as "Title: Description" (e.g., "Rich in antioxidants: ...", "Supports immunity: ...", "Digestive health: ...", "Heart health: ...", "Skin and hair health: ...", "Traditional Ayurvedic use: ..."), tailored to the product with responsible non-miraculous wording.
 - nutritional_benefits (string[] — MINIMUM 3 distinct points)
 - nutritional_information (multi-line string formatted strictly as an FSSAI Nutritional Facts table:
   Line 1: "Nutritional Facts"
@@ -916,7 +946,24 @@ ${ayurvedicPromptInstruction}
   "Protein (g)\\t<val>\\t<val>\\t<rda>"
   Blank line, then: "*The % of RDA (Recommended Dietary Allowance) calculated on the basis of 2000 Kcal energy requirement for an average adult.")
 - safety_precautions_text (multi-line string structured with: heading "Important", followed by bullet lines "- Topic: Explanation" covering Diabetes, Excessive consumption, Blood-thinning medicines, Blood sugar medication, Dental health or Allergies, and Pregnancy and breastfeeding, ending with "These precautions are particularly relevant to concentrated extracts and supplements, not necessarily occasional food consumption")
-- safety_precautions (string[] — array of the non-empty lines from safety_precautions_text)
+- safety_precautions (string[] — array of the non-empty lines from safety_precautions_text)`;
+
+    const systemPrompt = `You are the LeafyMart E-Commerce & Botanical Product Content Specialist for OpenAI project "${config.projectName}".
+Return ONLY a valid JSON object matching the exact schema below. Do NOT include any top-level SEO fields (no seo_title, meta_description, seo_keywords, url_slug).
+Required JSON keys:
+- english_product_name (string)
+- botanical_name (string)
+- family (string)
+- category (string)
+- form (string)
+- title (string)
+- description (string)
+- key_features (string[])
+- culinary_uses (string[] — kitchen, cooking, or bakery uses ONLY; use [] if not used in kitchen/bakery; some products may have both culinary_uses and practical_uses)
+- practical_uses (string[] — practical usage directions / how to use)
+- storage_instructions (string)
+${ayurvedicPromptInstruction}
+${healthNutritionSafetyInstruction}
 - references: Array<{ id, source_type, title, author_or_body, section_or_citation, url, verification_note }>
 - review_flags (string[])
 Never make miraculous or disease-cure claims.`;
@@ -924,7 +971,9 @@ Never make miraculous or disease-cure claims.`;
     const userPrompt = `Generate structured LeafyMart product content for:
 Product Name: ${productName}
 Ayurvedic Product: ${isAyurvedicOpt === false ? 'No (Exclude 6-Language Product Names and Conditional Ayurvedic Medicinal Content; generate all other features)' : 'Yes (Include 6-Language Product Names, Ayurveda Applicability: applicable, and Conditional Ayurvedic Medicinal Content)'}
-Category Hint: ${options?.categoryHint || 'Auto-detect'}
+Food & Health Products: ${isFoodAndHealthOpt ? 'Yes' : 'No'}
+Home Care Products: ${isHomeCareOpt ? 'Yes (Do NOT generate Health Benefits or Nutrition; ONLY generate Safety Precautions, Features, and Specifications)' : 'No'}
+Category Hint: ${options?.categoryHint || (isHomeCareOpt ? 'Home Care' : 'Auto-detect')}
 Brand Hint: ${options?.brandHint || 'LeafyMart'}`;
 
     const controller = new AbortController();
@@ -968,6 +1017,12 @@ Brand Hint: ${options?.brandHint || 'LeafyMart'}`;
         } else if (isAyurvedicOpt === true) {
           parsed.is_ayurvedic_product = true;
           parsed.ayurveda_applicability = 'applicable';
+        }
+        if (isHomeCareOpt) {
+          parsed.health_benefits = [];
+          parsed.nutritional_benefits = [];
+          parsed.nutritional_information = '';
+          parsed.culinary_uses = [];
         }
         const validated = validateAIProductContentPayload(parsed);
         const finalPayload: AIProductContentPayload = {
@@ -2914,7 +2969,15 @@ export function registerAIProductContentRoutes(
     try {
       const db = getDb();
       const actor = await resolveActor(req);
-      const { productName, productId, categoryHint, brandHint, isAyurvedicProduct } = req.body || {};
+      const {
+        productName,
+        productId,
+        categoryHint,
+        brandHint,
+        isAyurvedicProduct,
+        isFoodAndHealthProduct,
+        isHomeCareProduct,
+      } = req.body || {};
       const cleanName = String(productName || '').trim();
       if (!cleanName || cleanName.length < 2 || cleanName.length > 200) {
         return res.status(400).json({ error: 'productName is required (2–200 characters).' });
@@ -2922,6 +2985,14 @@ export function registerAIProductContentRoutes(
       const resolvedIsAyurvedic =
         isAyurvedicProduct !== undefined && isAyurvedicProduct !== null
           ? isAyurvedicProduct === true || String(isAyurvedicProduct).toLowerCase() === 'true'
+          : undefined;
+      const resolvedIsFoodAndHealth =
+        isFoodAndHealthProduct !== undefined && isFoodAndHealthProduct !== null
+          ? isFoodAndHealthProduct === true || String(isFoodAndHealthProduct).toLowerCase() === 'true'
+          : undefined;
+      const resolvedIsHomeCare =
+        isHomeCareProduct !== undefined && isHomeCareProduct !== null
+          ? isHomeCareProduct === true || String(isHomeCareProduct).toLowerCase() === 'true'
           : undefined;
 
       let masterProduct: Record<string, any> | null = null;
@@ -2942,6 +3013,8 @@ export function registerAIProductContentRoutes(
         categoryHint: categoryHint || masterProduct?.category,
         brandHint: brandHint || masterProduct?.brand,
         isAyurvedicProduct: resolvedIsAyurvedic,
+        isFoodAndHealthProduct: resolvedIsFoodAndHealth,
+        isHomeCareProduct: resolvedIsHomeCare,
       });
 
       if (!masterProduct && allProductsCache) {

@@ -2702,9 +2702,18 @@ export function registerAICommerceAndDiscoveryRoutes(
       const ref = db.collection(AI_COMMERCE_STAGING_COLLECTION).doc(draftId);
       const snap = await ref.get();
       if (!snap.exists) return res.status(404).json({ error: 'Commerce staging draft not found' });
-      const existing = { id: snap.id, ...(snap.data() as any) } as AICommerceStagingDraft;
+      const existing = { id: snap.id, ...(snap.data() as any) } as AICommerceStagingDraft & {
+        editedPayload?: any;
+        generatedPayload?: any;
+      };
 
-      const contentRaw = req.body?.content || req.body?.commerce || existing.content;
+      const contentRaw =
+        req.body?.content ||
+        req.body?.commerce ||
+        req.body?.editedPayload ||
+        existing.content ||
+        existing.editedPayload ||
+        existing.generatedPayload;
       const validated = validateAICommercePayload(contentRaw);
       if (!validated.valid) {
         return res.status(400).json({
@@ -2764,9 +2773,13 @@ export function registerAICommerceAndDiscoveryRoutes(
       const ref = db.collection(AI_COMMERCE_STAGING_COLLECTION).doc(draftId);
       const snap = await ref.get();
       if (!snap.exists) return res.status(404).json({ error: 'Commerce staging draft not found' });
-      const existing = { id: snap.id, ...(snap.data() as any) } as AICommerceStagingDraft;
+      const existing = { id: snap.id, ...(snap.data() as any) } as AICommerceStagingDraft & {
+        editedPayload?: any;
+        generatedPayload?: any;
+      };
 
-      const validated = validateAICommercePayload(existing.content);
+      const rawContent = existing.content || existing.editedPayload || existing.generatedPayload;
+      const validated = validateAICommercePayload(rawContent);
       if (!validated.valid) {
         return res.status(400).json({
           error: `Cannot approve invalid commerce draft: ${validated.errors.join(' ')}`,
@@ -2774,10 +2787,22 @@ export function registerAICommerceAndDiscoveryRoutes(
         });
       }
 
+      const fallbackSeo =
+        existing.seo ||
+        (rawContent && (rawContent.seoTitle || rawContent.metaDescription || rawContent.urlSlug)
+          ? {
+              seoTitle: rawContent.seoTitle || '',
+              metaDescription: rawContent.metaDescription || '',
+              seoKeywords: Array.isArray(rawContent.seoKeywords) ? rawContent.seoKeywords : [],
+              urlSlug: rawContent.urlSlug || '',
+            }
+          : existing.seo);
+
       const now = new Date().toISOString();
       const approvedDoc: AICommerceStagingDraft = {
         ...existing,
         content: validated.commerce,
+        ...(fallbackSeo ? { seo: fallbackSeo } : {}),
         status: 'APPROVED',
         errors: [],
         updatedAt: now,

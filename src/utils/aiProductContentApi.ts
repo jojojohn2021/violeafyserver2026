@@ -3756,12 +3756,22 @@ export async function saveAICommerceDraftClient(params: {
 }) {
   const draftId = `aicdraft_${params.productId}`;
   const now = new Date().toISOString();
+  const seoPayload = {
+    seoTitle: params.editedPayload.seoTitle || '',
+    metaDescription: params.editedPayload.metaDescription || '',
+    seoKeywords: Array.isArray(params.editedPayload.seoKeywords)
+      ? params.editedPayload.seoKeywords
+      : [],
+    urlSlug: params.editedPayload.urlSlug || '',
+  };
   const ref = doc(db, AI_COMMERCE_STAGING_COLLECTION, draftId);
   await setDoc(
     ref,
     {
       id: draftId,
       productId: params.productId,
+      content: params.editedPayload,
+      seo: seoPayload,
       editedPayload: params.editedPayload,
       generatedPayload: params.editedPayload,
       status: 'DRAFT',
